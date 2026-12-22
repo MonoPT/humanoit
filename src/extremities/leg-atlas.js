@@ -7,6 +7,7 @@ import {heelInsertion,legCover} from './leg-cover.js'
 import {calfLayers} from './calf-layers.js'
 import {calfSurface} from './calf-surface.js'
 import {achillesSurface} from './calf-achilles.js'
+import {seatFootTendons,seatCompartments} from './leg-corridors.js'
 import {registerLeg} from './leg-registration.js'
 
 const tau=2*Math.PI
@@ -61,7 +62,9 @@ export function bindLegAtlas(body,side,rest,atlas){
   cover.seat(bindings)
   // Digit tendons use the posed phalanges. Retain source order for selection.
   const ordered=bindings.slice().sort((a,b)=>Number(!a.bone)-Number(!b.bone))
-  for(const link of ordered)link.follow=cover.couple(link)
+  for(const link of ordered)if(link.bone)link.follow=cover.couple(link)
+  seatFootTendons(bindings,basis,map,cover.faces,interior)
+  for(const link of ordered)if(!link.bone)link.follow=cover.couple(link)
   cover.dispose()
   const seatHeel=heelInsertion(bindings)
   const motion=pivots(leg,rest,bindings)
@@ -71,6 +74,7 @@ export function bindLegAtlas(body,side,rest,atlas){
   field(interior,basis)
   const solve=calfLayers(bindings,basis,rows,distance)
   const shells=[]
+  let calibrating=!!solve,carry
   if(solve){
     // Solve from superficial to deep, then lay the exposed tendon over
     // soleus. This order must not depend on the source's selection order.
@@ -184,14 +188,23 @@ export function bindLegAtlas(body,side,rest,atlas){
       if(!bone)contain(p,space,smooth(1.6,2.42,space.flexion-basis.flexion))
     }
     solve?.(space,drive,state?.glide??0,smooth(1.6,2.42,angle),leg.fibres.update(drive,state?.glide))
+    for(const shell of shells)shell.update(space,skinPoints)
+    if(calibrating){
+      // Primary surfaces and bones are now in place.
+      carry=seatCompartments(bindings,basis,map,cover.faces,interior)
+      calibrating=false
+    }else carry?.(space,skinPoints)
+    cover.measure()
     for(const {part,shell} of bindings){
-      if(shell)continue
+      if(shell){
+        if(!part.layer)shell.output.thickness=part.thickness
+        continue
+      }
       const p=part.positions
       let floor=Infinity
       for(let k=1;k<p.length;k+=3)floor=Math.min(floor,p[k])
       part.ground=1000*floor
     }
-    for(const shell of shells)shell.update(space,skinPoints)
   }
   // Calibrate once on the actual rest frame, never on the first scrubbed pose.
   if(solve)update(rest)
