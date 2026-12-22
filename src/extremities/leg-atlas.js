@@ -8,6 +8,7 @@ import {calfLayers} from './calf-layers.js'
 import {calfSurface} from './calf-surface.js'
 import {achillesSurface} from './calf-achilles.js'
 import {seatFootTendons,seatCompartments} from './leg-corridors.js'
+import {bindSheaths} from './leg-sheaths.js'
 import {registerLeg} from './leg-registration.js'
 
 const tau=2*Math.PI
@@ -190,8 +191,9 @@ export function bindLegAtlas(body,side,rest,atlas){
     solve?.(space,drive,state?.glide??0,smooth(1.6,2.42,angle),leg.fibres.update(drive,state?.glide))
     for(const shell of shells)shell.update(space,skinPoints)
     if(calibrating){
-      // Primary surfaces and bones are now in place.
-      carry=seatCompartments(bindings,basis,map,cover.faces,interior)
+      // Primary surfaces and bones are now in place. Partial/open
+      // imports without viable sections retain the older point fit.
+      carry=bindSheaths(bindings,basis,skinPoints,cover.faces)??seatCompartments(bindings,basis,map,cover.faces,interior)
       calibrating=false
     }else carry?.(space,skinPoints)
     cover.measure()
