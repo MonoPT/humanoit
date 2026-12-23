@@ -47,14 +47,15 @@ export function isDynamicFrame(frame){
 
 export function updateBodyBounds(geometry,frame,editing=false){
   geometry.computeBoundingBox()
+  const position=geometry.attributes.position
   if(editing||frame.preview||frame.blendPreview){
     geometry.boundingBox.getBoundingSphere(geometry.boundingSphere??=new T.Sphere())
-  }else if((frame.routinePreview||frame.facePlayback)&&!geometry.morphAttributes.position){
+  }else if(!geometry.morphAttributes.position&&position?.isBufferAttribute&&position.itemSize===3&&position.array instanceof Float32Array){
     // Keep the same tight picking sphere as computeBoundingSphere without
     // its second bounding-box scan. Body positions are packed XYZ triples.
     const sphere=geometry.boundingSphere??=new T.Sphere()
     const {x,y,z}=geometry.boundingBox.getCenter(sphere.center)
-    const p=geometry.attributes.position.array
+    const p=position.array
     let radius2=0
     for(let i=0;i<p.length;i+=3){
       const dx=x-p[i],dy=y-p[i+1],dz=z-p[i+2]
@@ -65,10 +66,10 @@ export function updateBodyBounds(geometry,frame,editing=false){
 }
 
 export async function createFigure(body) {
-  let seatNormals
+  let smoothKnit,seatNormals
   const geometry=new T.BufferGeometry()
   geometry.setIndex(new T.BufferAttribute(body.triangles||body.indices,1))
-  const surface=await createSurface(body,{studio:true}),smoothKnit=knitNormals(body)
+  const surface=await createSurface(body,{studio:true})
   // The UV baker compiles fabricGLSL separately and retains the export layer.
   surface.material.defines.STUDIO_PREVIEW=1
   // A viewport-only sculpt material. The fitted material stays ready for UV baking.
@@ -144,6 +145,7 @@ export async function createFigure(body) {
     return true
   }
   function fittedNormals(source,tailored){
+    smoothKnit??=knitNormals(body)
     const normals=smoothKnit(source)
     if(!tailored||body.engine!=='epic')return normals
     seatNormals??=knitNormals(body,true)
@@ -229,12 +231,15 @@ export async function createFigure(body) {
       detailPositions.set(m.positions)
       detail?.update({positions:detailPositions,digits:m.digits,time:performance.now()*.001,pressure:m.footPressure??m.dynamics?.pressure,covered:look.fittedStockings||look.closedFootwear})
       if(hands?.displaced)hands.update({positions:detailPositions,normal:m.normals})
+      // Face playback already computed exact welded normals. Contact
+      // and simulation can replace them while retaining the face flag.
+      const faceOnly=m.facePlayback&&!m.garmentPressure&&!m.dynamics&&!m.refinement
       if(hands?.displaced){
         // The hand and foot patches are disjoint. Keep authored normals
         // on the rest of the body, including simulated contact surfaces.
         detail?.shade(detailPositions,m.normals,detailNormals)
         hands.shade(detailPositions,detail?detailNormals:m.normals,detailNormals)
-      }else if(look.bodyEditing||isDynamicFrame(m))detail.shade(detailPositions,m.normals,detailNormals)
+      }else if(look.bodyEditing||isDynamicFrame(m)||faceOnly)detail.shade(detailPositions,m.normals,detailNormals)
       else normals(detailPositions,body.triangles,detailNormals)
       m={...m,positions:detailPositions,normals:detailNormals}
     }
