@@ -10,6 +10,7 @@ import './foot-tissue.css'
 
 const layers={bone:'Bones',muscle:'Muscles',tendon:'Tendons',pad:'Pads'}
 const overlays={anatomy:'Anatomy',activation:'Activation',thickness:'Thickness',pressure:'Pressure',ground:'Floor distance',clearance:'Toe clearance'}
+const settleDelay=150 // ms without a new pose
 const inspectors=new WeakMap()
 const percent=x=>fmt(x*100,0)+'%'
 const mm=x=>fmt(x,1)+' mm'
@@ -50,7 +51,7 @@ export function openFootTissue(ctx,leg=false){
   const title=leg?'Lower leg anatomy':'Foot anatomy'
   const state={leg,side:ctx.side==='right'?'right':'left',mode:'anatomy',opacity:21,axis:'',cut:50,
     layers:new Set(Object.keys(layers)),selected:null,isolate:false,pivots:false}
-  let scene,model,atlas,closed=false,revision=0,raf=0,version=-1,previousSide=ctx.side
+  let scene,model,atlas,closed=false,revision=0,raf=0,settling=0,version=-1,previousSide=ctx.side
   const viewport=div('ft-viewport'),note=attr(div('ft-notice'),{role:'status'})
   const side=choose(leg?'Inspect leg':'Inspect foot',[['left','Left'],['right','Right']],state.side,load)
   const closeButton=tool('X','Close '+title.toLowerCase(),close)
@@ -119,6 +120,7 @@ export function openFootTissue(ctx,leg=false){
     changed.disconnect()
     stage.onRender.delete(requestFrame)
     cancelAnimationFrame(raf)
+    clearTimeout(settling)
     scene?.dispose()
     panel.remove()
     inspectors.delete(ctx)
@@ -144,7 +146,8 @@ export function openFootTissue(ctx,leg=false){
     skin.querySelector('input').disabled=state.isolate||surface
     const stats=scene.paint()
     scale.hidden=mode==='anatomy'
-    description.textContent=legend(mode,stats,leg)
+    const preview=mode==='thickness'?'Preview · gray pending fit · ':'Preview · pause to fit · '
+    description.textContent=(settling?preview:'')+legend(mode,stats,leg)
     if(selected){
       const drive=selected.kind==='pad'&&!leg?'Load '+percent(selected.pressure):
         selected.kind==='bone'?'':'Drive '+percent(selected.activation)
@@ -166,13 +169,33 @@ export function openFootTissue(ctx,leg=false){
     version=pos.version
     const displayed=pos.array.length===body.anchor.length?pos.array:frame.positions
     scene.update(frame,displayed,frame.digits??ctx.s.digits)
+    clearTimeout(settling)
+    settling=model.settle?setTimeout(settle,settleDelay):0
     refresh()
+  }
+  // Finish the exact fit once the pose has been still for a moment. Yield
+  // between steps so that a new scrub or Play cancels the rest of it.
+  function settle(){
+    if(!model||closed||version!==stage.figure.geometry.attributes.position.version)return
+    try{
+      if(ctx.motion?.playing)settling=setTimeout(settle,settleDelay)
+      else if(!scene.settle())settling=setTimeout(settle,0)
+      else{
+        settling=0
+        refresh()
+      }
+    }catch(error){
+      failed(error)
+    }
   }
   function requestFrame(){
     if(!raf&&model&&version!==stage.figure.geometry.attributes.position.version)raf=requestAnimationFrame(render)
   }
   async function load(id,refit=false){
     const ticket=++revision
+    clearTimeout(settling)
+    cancelAnimationFrame(raf)
+    settling=raf=0
     const selected=refit&&state.selected?.label
     state.side=id;state.selected=null
     if(!selected)state.isolate=false
@@ -229,15 +252,20 @@ export function openFootTissue(ctx,leg=false){
       render()
     }catch(error){
       if(closed||ticket!==revision)return
-      scene?.clear();model=null
-      controls.hidden=cameras.hidden=footer.hidden=true
-      note.hidden=false
-      pivots.disabled=true
-      note.replaceChildren(span('',error.message))
-      if(!leg&&!import.meta.env?.HUMANOIT_WEB_LIBRARY)
-        note.append(button('Open Packages',()=>ctx.preferences('packages'),'Folder','secondary'))
-      note.append(button('Retry',()=>load(id),'RefreshCw','secondary'))
+      failed(error)
     }
+  }
+  function failed(error){
+    clearTimeout(settling)
+    settling=0
+    scene?.clear();model=null
+    controls.hidden=cameras.hidden=footer.hidden=true
+    note.hidden=false
+    pivots.disabled=true
+    note.replaceChildren(span('',error.message))
+    if(!leg&&!import.meta.env?.HUMANOIT_WEB_LIBRARY)
+      note.append(button('Open Packages',()=>ctx.preferences('packages'),'Folder','secondary'))
+    note.append(button('Retry',()=>load(state.side),'RefreshCw','secondary'))
   }
   ctx.dom.host.parentElement.append(panel)
   inspectors.set(ctx,{close,leg})

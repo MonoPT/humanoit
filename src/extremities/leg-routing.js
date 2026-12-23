@@ -64,7 +64,7 @@ function pack(nodes,paths,field){
 // A straight blend of thigh and shank can turn a proximal strand back
 // through the gastrocnemius. When the endpoints approach one another,
 // carry the short belly over the condyles and retain both attachments.
-function turn(path,length){
+export function turn(path,length,preview=false){
   const start=path[0]
   if(!start.plateau)return
   const weight=smooth(.095,.214,(start.plateau.y-start.at.y)/length)
@@ -74,6 +74,12 @@ function turn(path,length){
   const a=start.at,b=path[end].at
   const out=new Vector3(Math.max(a.x+.036*length,length*.084),1.008*length,-.066*length)
   const back=new Vector3(-.107*length,1.013*length,-.056*length)
+  // No triangle guard during playback. Keep the sparse guides from
+  // doubling back behind the outgoing control point as the fold closes.
+  if(preview)for(let i=0;i<end;i++){
+    const {at}=path[i]
+    at.z+=weight*Math.max(0,out.z-at.z)
+  }
   for(let i=1;i<end;i++){
     const n=path[i],t=(n.u-start.u)/(path[end].u-start.u)
     n.move.copy(a).multiplyScalar((1-t)**3).addScaledVector(out,3*t*(1-t)**2)
@@ -189,13 +195,14 @@ function guard(nodes,field,length){
   }
 }
 
+export const plateauWeight=t=>unit((t-.75)*8)*unit((1.08-t)*9)
+
 export function route(nodes,paths,field,rest,length){
   if(rest)pack(nodes,paths,field)
   else{
     for(const n of nodes){
       n.at.addScaledVector(n.x,n.rest.x).addScaledVector(n.z,n.rest.z).addScaledVector(n.axis,n.rest.y)
-      const t=-n.u/length
-      if(n.plateau)n.at.lerp(n.plateau,unit((t-.75)*8)*unit((1.08-t)*9))
+      if(n.plateau)n.at.lerp(n.plateau,plateauWeight(-n.u/length))
     }
     for(const path of paths)corridor(path,field,length)
   }

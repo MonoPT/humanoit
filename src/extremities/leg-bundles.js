@@ -1,6 +1,7 @@
 import {ShapeUtils,Vector2,Vector3} from 'three'
 import {smooth,clamp} from '../math/mesh.js'
 import {project} from './leg-boundary.js'
+import {plateauWeight,turn} from './leg-routing.js'
 import {enclosedVolume} from './calf-layers.js'
 
 const vec=()=>new Vector3(),tau=2*Math.PI
@@ -173,9 +174,12 @@ export function guideBundles(bindings,basis){
     if(paths.length>1)branch(paths,indices,uv)
     const count=uv.length/2,positions=new Float32Array(count*3),contact=new Float32Array(count)
     const Index=count>65535?Uint32Array:Uint16Array
-    const output={...part,positions,indices:Index.from(indices),uv:Float32Array.from(uv),contact}
+    // Work in a separate buffer. Picking and the renderer can still read
+    // the displayed surface between steps of an interrupted fit.
+    const shown={...part,positions,indices:Index.from(indices),uv:Float32Array.from(uv),contact}
+    const output={positions:positions.slice(),indices:shown.indices}
     if(vec().crossVectors(basis.up,basis.front).dot(basis.out)<0)output.indices.reverse()
-    const entries={id:part.id,pressure:1,space:2.2,output,baseVolume,link,nodes,paths,source:new Float32Array(part.positions.length)}
+    const entries={id:part.id,pressure:1,space:2.2,output,shown,baseVolume,link,nodes,paths,source:new Float32Array(part.positions.length)}
     for(const path of paths)for(const node of path){node.path=path;node.bundle=entries}
     bundles.push(entries)
   }
@@ -374,14 +378,67 @@ function unfold(path,positions){
   }
 }
 
-function fill(bundle,amount){
+// Carry one material point per section at playback rate instead of
+// reposing all the registered triangles. Use the same skin witnesses,
+// phalanx anchors and knee turn as the dense guides.
+export function bindPreview(bundles,basis,register){
+  for(const b of bundles){
+    const local=new Float32Array(b.nodes.length*3),bind=local.slice()
+    const {id,key,kind}=b.link.part
+    b.guide={part:{id,key,kind,positions:local.slice()},local,bind}
+    for(const [i,n] of b.nodes.entries()){
+      const {x,y,z}=n.at
+      n.at.toArray(local,3*i)
+      p.copy(basis.ankle).addScaledVector(basis.out,x).addScaledVector(basis.up,y).addScaledVector(basis.front,z).toArray(bind,3*i)
+      n.seated=n.at.clone()
+      n.profile={xx:n.xx,zz:n.zz,xz:n.xz,scale:n.scale,limit:n.limit}
+    }
+    register(b.guide)
+    // A skin witness can shift even the neutral guide. Apply its change
+    // from neutral, not its absolute position, to the fitted ring.
+    project(basis,b.guide.part.positions,local)
+    for(const [i,n] of b.nodes.entries())n.origin=vec().fromArray(local,3*i)
+  }
+}
+
+export function preview(bundles,world,pose){
+  for(const b of bundles){
+    const {part,local}=b.guide
+    pose(b.guide)
+    project(world,part.positions,local)
+    b.pressure=b.bias
+    for(const [i,n] of b.nodes.entries()){
+      n.move.fromArray(local,3*i).sub(n.origin)
+      if(n.plateau)n.move.multiplyScalar(1-plateauWeight(-n.u/world.length))
+    }
+    for(const path of b.paths){
+      // Smooth the displacement, not the fitted rest path.
+      smoothPath(path,'move','shift',5,true)
+      for(const n of path)n.at.addVectors(n.seated,n.move)
+      if(b.id==='plantaris')turn(path,world.length,true)
+      orient(path,world.length)
+    }
+    for(const n of b.nodes){
+      Object.assign(n,n.profile)
+      n.goal.set(n.reference)
+      n.r.set(n.reference)
+      // The digital junction is an ellipse, not a circular ring.
+      if(n.web)for(let k=0;k<sides;k++){
+        const [x,z]=directions[k]
+        n.rays[k].copy(n.x).multiplyScalar(n.r[0]*x).addScaledVector(n.z,n.r[sides/4]*z).normalize()
+      }
+    }
+  }
+}
+
+function fill(bundle,amount,preview){
   const {nodes,output:{positions,indices}}=bundle
   for(const n of nodes){
     // Do not inflate the distal tendon to replace volume lost at the knee.
     n.gain=amount-n.distal*Math.max(0,amount-1.38)
-    const k=n.gain*(n.cap!=null?.68:1)
+    const k=n.gain*(!preview&&n.cap!=null?.68:1)
     if(n.slip)n.slip.set(n.caps)
-    for(let i=0;i<sides;i++)n.free[i]=Math.min(n.goal[i]*k,n.caps[i])
+    if(!preview)for(let i=0;i<sides;i++)n.free[i]=Math.min(n.goal[i]*k,n.caps[i])
   }
   for(const n of nodes){
     const before=n.path[n.i-1]??n,after=n.path[n.i+1]??n
@@ -403,7 +460,7 @@ function fill(bundle,amount){
     }
     for(let i=0;i<sides;i++){
       const next=(i+1)%sides,last=(i+sides-1)%sides
-      const value=.38*n.free[i]+.15*(before.free[i]+after.free[i])+.16*(n.free[next]+n.free[last])
+      const value=preview?n.goal[i]*n.gain:.38*n.free[i]+.15*(before.free[i]+after.free[i])+.16*(n.free[next]+n.free[last])
       const r=n.r[i]=Math.min(value,(n.slip??n.caps)[i])
       p.copy(n.at).addScaledVector(n.rays[i],r).toArray(positions,3*(n.offset+i))
     }
@@ -414,15 +471,18 @@ function fill(bundle,amount){
 
 // Restore enclosed volume after clipping. The secant search changes only
 // free radii: clearance always wins over matching a target in a tight fold.
-export function restore(bundles){
+export function restore(bundles,preview=false){
+  // The preview starts from already fitted radii. A short bounded
+  // correction can compensate for changes in the length of the path.
+  const last=preview?2:6,tolerance=preview?.007:.001
   for(const b of bundles){
     const {baseVolume}=b
-    let gain=1.10,volume,prior=0,at=0
-    const maxGain=b.space
-    for(let i=0;i<7;i++){
-      volume=fill(b,gain)
+    let gain=preview?1:1.10,volume,prior=0,at=0
+    const maxGain=preview?b.reserve:b.space
+    for(let i=0;i<=last;i++){
+      volume=fill(b,gain,preview)
       const difference=baseVolume-volume
-      if(!(volume>0)||Math.abs(difference)<.001*baseVolume||i===6)break
+      if(!(volume>0)||Math.abs(difference)<tolerance*baseVolume||i===last)break
       const delta=(volume-prior)/(gain-at)
       const target=delta>0?gain+difference/delta:gain*Math.sqrt(baseVolume/volume)
       const u=clamp(i===0?gain*Math.sqrt(baseVolume/volume):target,.74,maxGain)
@@ -434,23 +494,26 @@ export function restore(bundles){
   }
 }
 
-export function publish(bundles,world){
-  for(const {nodes,output,link} of bundles){
+export function publish(bundles,world,preview=false){
+  for(const {nodes,output:{positions:pts,volumeRatio},shown,link,guide} of bundles){
+    const {contact,positions}=shown
     for(const n of nodes){
       n.reference??=n.r.slice()
-      for(let i=0;i<sides;i++)output.contact[n.offset+i]=Math.abs(n.r[i]-n.reference[i])
+      for(let i=0;i<sides;i++)contact[n.offset+i]=Math.abs(n.r[i]-n.reference[i])
       // End caps stay on the centre line. The web contracts with its rim.
       if(n.web)for(const [j,{x,y}] of n.web.entries())
-        output.contact[n.first+j]=Math.hypot(x*output.contact[n.offset],y*output.contact[n.offset+sides/4])
+        contact[n.first+j]=Math.hypot(x*contact[n.offset],y*contact[n.offset+sides/4])
     }
-    const pts=output.positions
     let low=Infinity
     for(let i=0;i<pts.length;i+=3){
       p.copy(world.ankle).addScaledVector(world.out,pts[i]).addScaledVector(world.up,pts[i+1]).addScaledVector(world.front,pts[i+2])
-      p.toArray(pts,i)
+      p.toArray(positions,i)
       low=Math.min(low,p.y)
     }
-    output.ground=1000*low
-    output.activation=link.part.activation
+    shown.volumeRatio=volumeRatio
+    shown.ground=1000*low
+    const {part}=preview?guide:link
+    shown.activation=part.activation
+    shown.thickness=preview?undefined:part.thickness
   }
 }

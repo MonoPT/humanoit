@@ -70,7 +70,7 @@ function relaxer(faces,n,ref,id,cell){
     indices.set(adj[j],offsets[j])
     offsets[j+1]=offsets[j]+adj[j].length
   }
-  const work=new Float32Array(3*n),rate=new Float32Array(n)
+  const work=new Float32Array(3*n),rate=new Float32Array(n),inv=new Float64Array(n)
   for(let i=0;i<n;i++){
     const u=ref[i*3+1],h=ref[i*3]
     let maxEdge=0
@@ -80,23 +80,32 @@ function relaxer(faces,n,ref,id,cell){
     }
     // Don't wash out the fibular ridge or average over a long edge.
     const ridge=id===0?0:smooth(35,47,u)*smooth(96,86,u)*smooth(29,36,h)
-    rate[i]=.62*smooth(81,36,maxEdge)*(1-ridge)
+    const count=adj[i].length
+    inv[i]=count?1/count:0
+    if(count)rate[i]=.62*smooth(81,36,maxEdge)*(1-ridge)
   }
-  return p=>{
+  // The clipped and expanded surfaces use exactly the same stencil.
+  // Visit the neighbours once, keeping both Float32 rounding points.
+  const other=new Float32Array(3*n)
+  return (p,peak)=>{
     // Paired passes leave the answer in p.
     for(let pass=0;pass<8;pass++){
       const q=pass%2?work:p,d=pass%2?p:work
+      const r=pass%2?other:peak,e=pass%2?peak:other
       for(let i=0,j=0;i<p.length;i+=3,j++){
-        let x=0,y=0,z=0
+        let x=0,y=0,z=0,s=0,t=0,u=0
         for(let k=offsets[j];k<offsets[j+1];k++){
           const a=indices[k]
           x+=q[a];y+=q[a+1];z+=q[a+2]
+          s+=r[a];t+=r[a+1];u+=r[a+2]
         }
-        const size=offsets[j+1]-offsets[j]
-        const w=1/(size||1),alpha=size?rate[j]:0
+        const w=inv[j],alpha=rate[j]
         d[i]=mix(q[i],x*w,alpha)
         d[i+1]=mix(q[i+1],y*w,alpha)
         d[i+2]=mix(q[i+2],z*w,alpha)
+        e[i]=mix(r[i],s*w,alpha)
+        e[i+1]=mix(r[i+1],t*w,alpha)
+        e[i+2]=mix(r[i+2],u*w,alpha)
       }
     }
   }
@@ -409,11 +418,11 @@ export function calfLayers(bindings,space,rows,skinRadius){
       const clipped=volume(p),free=volume(peak)
       if(free>clipped+1e-10)seat=clamp((target-clipped)/(free-clipped),0,1)
     }
-    for(const shape of [p,peak]){
-      wrap(layer,frame,shape)
-      layer.relax(shape)
-      wrap(layer,frame,shape)
-    }
+    wrap(layer,frame,p)
+    wrap(layer,frame,peak)
+    layer.relax(p,peak)
+    wrap(layer,frame,p)
+    wrap(layer,frame,peak)
     const low=volume(p),high=volume(peak)
     if(fitting)layer.goal=mix(low,high,seat)
     // At fixed tangential coordinates, volume is affine in depth.

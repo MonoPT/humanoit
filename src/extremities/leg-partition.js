@@ -58,7 +58,9 @@ function bounds(q){
 }
 
 function pair(links){
-  links.sort((a,b)=>a.lo-b.lo)
+  // A turn can put two spans on the same lower bound. Continue up the
+  // shaft, breaking exact ties by material order, not by the previous pose.
+  links.sort((a,b)=>a.lo-b.lo||a.mid.y-b.mid.y||a.id-b.id)
   for(let j=0;j<links.length;j++){
     const first=links[j],{a,b}=first
     for(let k=j+1;k<links.length&&links[k].lo<first.hi;k++){
@@ -79,21 +81,25 @@ function pair(links){
 // also tested against other solids, but not against its own junction.
 export function partitioner(nodes,paths,field){
   const links=[]
-  const connect=(a,b)=>links.push({a,b,mid:v()})
+  const connect=(a,b)=>links.push({a,b,mid:v(),id:links.length})
   for(const path of paths){
     for(let i=1;i<path.length;i++)connect(path[i-1],path[i])
     const end=path.at(-1)
     if(end.web)for(const child of end.bundle.paths.slice(1))connect(end,child[0])
   }
-  return ()=>{
+  // Leave room for the volume correction in both passes. Only the full
+  // fit intersects the bounds of each span with the posed atlas.
+  return (preview=false)=>{
     for(const q of nodes){
-      const spare=q.bundle.space
-      q.limit*=spare
+      const spare=preview?q.bundle.reserve:q.bundle.space
+      // The preview restores the already expanded rest bound. Expanding
+      // it twice can introduce spurious neighbours even at rest.
+      if(!preview)q.limit*=spare
       // Project a transverse disk on the shaft. Bounding it by a sphere
       // would let distant stations pinch a strand even when separated by
       // a whole cross-section on a different axial level.
       q.extent=q.limit*Math.sqrt(max(0,1-q.axis.y**2))
-      for(let i=0;i<q.r.length;i++)q.caps[i]=min(q.limit,q.r[i]*spare+.00045)
+      for(let i=0;i<q.r.length;i++)q.caps[i]=min(q.limit,q.r[i]*spare+(preview?0:.00045))
     }
     for(const link of links){
       const {a,b,mid}=link
@@ -107,6 +113,7 @@ export function partitioner(nodes,paths,field){
       clip(b,turn.copy(a.axis).negate(),-a.axis.dot(a.at)-.00006)
     }
     pair(links)
+    if(preview)return
     for(const n of nodes)bounds(n)
     for(const {a,b,size} of links){
       field.constrain(a,b,size+.00015,(axis,h,high)=>{

@@ -1,5 +1,5 @@
 import {clamp,smooth} from '../math/mesh.js'
-import {guideBundles,smoothPath,samples,radii,restore,publish} from './leg-bundles.js'
+import {bindPreview,preview,guideBundles,smoothPath,samples,radii,restore,publish} from './leg-bundles.js'
 import {boundary} from './leg-boundary.js'
 import {route} from './leg-routing.js'
 import {partitioner} from './leg-partition.js'
@@ -46,7 +46,7 @@ function redistribute(b,length,weight){
 
 // The registered atlas remains the driver. Only the inspection surface
 // is replaced. Never feed this geometry back into the contact forces.
-export function bindSheaths(bindings,basis,skin,faces){
+export function bindSheaths(bindings,basis,skin,faces,register){
   const bundles=guideBundles(bindings,basis)
   if(!bundles.length)return
   const field=boundary(bindings,faces,skin,basis),length=basis.length
@@ -61,15 +61,20 @@ export function bindSheaths(bindings,basis,skin,faces){
   route(nodes,paths,field,true,length)
   fit()
   for(const b of bundles){
-    b.link.shell=b
+    b.link.shell={output:b.shown}
     const ratio=b.output.volumeRatio
     b.bias=clamp(b.gain/(1.12*ratio*ratio),.9,3)
     b.reserve=Math.min(2.2,Math.max(b.gain+.16,-b.nodes[0].u>.88*length?1.82:1.58))
   }
-  function update(world,posedSkin){
+  // Yield between the expensive stages. Always start from this pose's
+  // material guides, never from a previous frame or a partial result.
+  function* solve(world,posedSkin,prepare){
+    if(prepare)prepare()
     samples(bundles,length,false,world)
     field.update(posedSkin,world)
+    yield
     route(nodes,paths,field,false,length)
+    yield
     const load=smooth(.015,.09,field.spread/length)
     for(const b of bundles){
       b.pressure=b.bias
@@ -81,12 +86,38 @@ export function bindSheaths(bindings,basis,skin,faces){
     for(let i=0;i<18;i++){
       const worst=Math.min(...bundles.map(b=>b.output.volumeRatio))
       if(worst>=.996)break
+      yield
       const weight=smooth(.996,.955,worst)
       for(const b of bundles)redistribute(b,length,weight)
       fit()
     }
     publish(bundles,world)
   }
+  let pending
+  function settle(){
+    if(pending?.next().done)pending=null
+    return !pending
+  }
+  function update(world,posedSkin){
+    pending=solve(world,posedSkin)
+    while(!settle()){} // synchronous calibration and direct geometry checks
+  }
   update(basis,skin)
-  return update
+  if(!register)return update
+  bindPreview(bundles,basis,register)
+  // The renderer reuses the skin array. Keep only the latest pose. Replacing
+  // the generator also cancels an unfinished fit, even mid-redistribution.
+  const held=new Float32Array(skin.length)
+  function live(world,posedSkin,pose,measure){
+    held.set(posedSkin)
+    pending=solve(world,held,()=>{
+      for(const b of bundles)pose(b.link,held)
+      measure()
+    })
+    preview(bundles,world,link=>pose(link,held))
+    partition(true)
+    restore(bundles,true)
+    publish(bundles,world,true)
+  }
+  return Object.assign(update,{live,settle})
 }

@@ -32,7 +32,7 @@ function tube(id,sections){
   return {id,kind:'muscle',positions:Float32Array.from(p),indices:Uint16Array.from(tri)}
 }
 
-function fixture(parts,side){
+function fixture(parts,side,register){
   const space={ankle:new Vector3(),out:new Vector3(side,0,0),up:new Vector3(0,1,0),front:new Vector3(0,0,1),length:.4}
   const skin=box('skin',0,.15,.06,.13,.55,.32)
   const links=parts.map(part=>({part,local:part.positions.slice(),bone:part.kind==='bone'}))
@@ -40,7 +40,7 @@ function fixture(parts,side){
     for(let k=0;k<part.positions.length;k+=3)part.positions[k]*=-1
     part.indices.reverse()
   }
-  const update=bindSheaths(links,space,skin.positions,skin.indices)
+  const update=bindSheaths(links,space,skin.positions,skin.indices,register)
   return {skin,space,update,parts:links.map(t=>t.shell?.output??t.part)}
 }
 
@@ -125,6 +125,48 @@ test('refitting a shank separates intersecting sleeves, bone and moving skin on 
     turn(start)
     assert.ok(x.positions.every((v,i)=>Math.abs(v-start[i])<1e-6))
   }
+})
+
+test('only the latest held pose gets the full fit; stepping never displays an unfinished surface',t=>{
+  const tibia=box('tibia',0,.17,0,.022,.32,.022)
+  const sleeve=tube('a',[[[.025,.305,0],[.025,.045,0],.011]])
+  const {space,skin,update,parts:[,shown]}=fixture([tibia,sleeve],1,link=>link.part.positions.set(link.bind))
+  const wall=skin.positions.slice(),buffer=shown.positions
+  for(let i=0;i<wall.length;i+=3)if(wall[i]>0)wall[i]=.033
+  update(space,wall)
+  const reference=buffer.slice(),ratio=shown.volumeRatio
+  assert.ok(!overlaps(shown,{...skin,positions:wall}))
+  const refit=t.mock.method(MeshBVH.prototype,'refit')
+  function scrub(points,delta){
+    update.live(space,points,link=>{
+      if(link.part===sleeve)return
+      const p=link.part.positions
+      p.set(link.bind)
+      for(let k=2;k<p.length;k+=3)p[k]+=delta
+    },()=>{})
+  }
+  function finish(){
+    for(let i=0;i<24;i++)if(update.settle())return
+    assert.fail('unbounded fit')
+  }
+  scrub(skin.positions,.004)
+  const preview=buffer.slice()
+  assert.equal(refit.mock.callCount(),0)
+  assert.notDeepEqual(preview,reference)
+  assert.ok(Math.abs(enclosedVolume(buffer,shown.indices)/enclosedVolume(sleeve.positions,sleeve.indices)-shown.volumeRatio)<1e-5)
+  assert.equal(update.settle(),false)
+  assert.ok(refit.mock.callCount()>0)
+  assert.deepEqual(buffer,preview)
+  const reused=wall.slice()
+  scrub(reused,0)
+  reused.fill(0)
+  finish()
+  assert.equal(shown.positions,buffer)
+  assert.deepEqual(buffer,reference)
+  assert.equal(shown.volumeRatio,ratio)
+  assert.equal(update.settle(),true)
+  scrub(skin.positions,.004)
+  assert.deepEqual(buffer,preview)
 })
 
 test('a common trunk with four distal guides has four distinct outlets on a single oriented surface',()=>{
