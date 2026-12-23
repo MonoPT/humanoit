@@ -80,10 +80,10 @@ export async function exportGame(ctx,name,onGarments,options){
     }
     ctx.stage.update(m,{...state.look,shade:'studio'},false)
     return await withBakedHair(ctx,()=>glb(ctx.stage,name,ctx.resolution||2048,
-      {state,shapes:sampled?.shapes??shapes,gameMix:sampled?.model,game:options||true,lod:options?.lod,progress:step},{onGarments}))
+      {state,shapes:sampled?.shapes??shapes,gameMix:sampled?.model,game:options||true,lod:options?.lod,progress:step},{onGarments,textures:options?.textures}))
   }finally{ctx.draw();ctx.repaint()}
 }
-export async function exportAnimation(ctx,name,onGarments,onNeutral){
+export async function exportAnimation(ctx,name,onGarments,onNeutral,{textures}={}){
   const s=ctx.snapshot()
   if(!s.rig)throw Error('Build a rig in Pose → Rigging first.')
   await checkRig(s,getAsset)
@@ -107,7 +107,7 @@ export async function exportAnimation(ctx,name,onGarments,onNeutral){
     ctx.stage.update(m,{...s.look,shade:'studio'},false)
     await onNeutral?.()
     return await withBakedHair(ctx,()=>glb(ctx.stage,name,ctx.resolution||2048,
-      {state,shapes:samples?.shapes??saved,poseGrid:samples?.grid,poseMix,motion,multi:s.rig.options?.multi,reel:s.rig.options?.reel,progress:step},{onGarments}))
+      {state,shapes:samples?.shapes??saved,poseGrid:samples?.grid,poseMix,motion,multi:s.rig.options?.multi,reel:s.rig.options?.reel,progress:step},{onGarments,textures}))
   }finally{ctx.draw();ctx.repaint()}
 }
 
