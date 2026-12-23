@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Vector2,Vector4} from 'three'
+import {normals} from '../../src/math/mesh.js'
 import {updateFootFinish} from '../../src/extremities/foot-skin.js'
 import {checkedFootDetail,createFootDetail} from '../../src/extremities/foot-detail.js'
 
@@ -21,6 +22,22 @@ function patch(points,left,triangles=[],nails=[],rig={}){
   }
   return {attributes,layer,anchor,sample}
 }
+
+test('foot normal scratch alternates between displacement and the wider shading ring',()=>{
+  const points=[[130,35,72],[125,48,81],[136,53,80],[133,212,53],[141,228,50],[139,232,60]]
+  const faces=[0,1,2,2,1,3,3,1,4,3,4,5]
+  const {anchor,sample,layer}=patch(points,{tendon:100},faces)
+  const out=anchor.slice(),posed=anchor.slice()
+  for(const shift of [0,.008,-.002,0]){
+    posed.set(anchor)
+    posed[4]+=shift
+    const source=normals(posed,faces)
+    sample(posed)
+    layer.shade(posed,source,out)
+    assert.notDeepEqual(out,source)
+    assert.deepEqual(out,normals(posed,faces))
+  }
+})
 
 test('vein style uses neutral legacy defaults, validates ranges and clears per-side data',()=>{
   const prior=checkedFootDetail({left:{veins:50}}).left
