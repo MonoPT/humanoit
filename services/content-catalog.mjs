@@ -1,7 +1,14 @@
+// @ts-check
 // A revision identifies the exact UTF-8 manifest by byte length and digest.
 // Stable routes let a newer editor request data with an existing Companion.
 import files from './pack-files.json' with {type:'json'}
 import accessories from './accessory-catalog.json' with {type:'json'}
+
+/** @typedef {{bytes: number, sha256: string, group?: string}} CatalogFileRecord */
+/** @typedef {{id: string, title: string, revision: string, keys: string[], version: number, distributable: boolean, bytes: number, kind?: string, publisher?: string, starter?: boolean, source?: string, route?: string, license?: string, terms?: string, use?: string, dependencies?: string[], bundled?: boolean, preview?: {bytes: number, sha256: string}}} ContentCatalogItem */
+
+/** @type {Record<string, CatalogFileRecord>} */
+const fileTable=files
 
 export const libraryProtocol=1
 export const libraryRoute='/api/humanoit/packages/library'
@@ -17,8 +24,8 @@ export const localFeet=[{
   id:'footsie2-profile',title:'Footsie 2 · Fitted identity',
   revision:'355-7955d663916e209bb8a0ae364e7b0ad2cb330c7bae7e90b0c4e5631ee7608aef'
 }].map(item=>{
-  const keys=Object.keys(files).filter(key=>key!==bindingKey&&files[key].group===item.id).sort()
-  return {...item,keys,version:1,distributable:false,bytes:keys.reduce((n,key)=>n+files[key].bytes,0)}
+  const keys=Object.keys(fileTable).filter(key=>key!==bindingKey&&fileTable[key].group===item.id).sort()
+  return {...item,keys,version:1,distributable:false,bytes:keys.reduce((n,key)=>n+fileTable[key].bytes,0)}
 })
 const footPackages=[{
   id:'footsie2',title:'Footsie 2 · Standing study',
@@ -35,6 +42,7 @@ const footPackages=[{
   starter:true,distributable:true,source:contentOrigin,
   license:'Humanoit content terms',terms:'./licenses/index.html#library'
 }))
+/** @type {ReadonlyArray<ContentCatalogItem>} */
 export const contentItems=[{
   id:'porcelain',version:1,kind:'skin',title:'Soft Porcelain',publisher:'Humanoit',
   revision:'352-b6ee93e729b81ed55b88fc9f5599908c621bd523b036131b0ee9b46eaa04cfa6',
@@ -66,17 +74,31 @@ export const contentItems=[{
   strandSha256:'e4cfa0fa964cc28c4384a9133553e5d188f32d342d74d69f188c04f16e162815',
   keys:['Addons/hairstyles/shadow-blonde.jpg','Addons/hairstyles/shadow-blonde.hair']
 },...footPackages,...accessories.map(item=>({...item,kind:'accessories',dependencies:['character'],source:contentOrigin}))
-].map(item=>Object.freeze({...item,route:libraryRoute,bytes:item.keys.reduce((sum,key)=>sum+files[key].bytes,0)}))
-export const contentFiles=new Map([...localFeet,...contentItems].flatMap(item=>item.keys.map((key,index)=>[key,{item,index}])))
+].map(item=>Object.freeze({...item,route:libraryRoute,bytes:item.keys.reduce((sum,key)=>sum+fileTable[key].bytes,0)}))
+export const contentFiles=new Map([...localFeet,...contentItems].flatMap(item=>item.keys.map((key,index)=>/** @type {[string, {item: ContentCatalogItem, index: number}]} */ ([key,{item,index}]))))
+/**
+ * @param {{id: string, version: number}} item
+ * @param {Array<{bytes: number, sha256: string}>} records
+ * @returns {string}
+ */
 export const manifestBytes=({id,version},records)=>JSON.stringify({format:'humanoit-content-1',id,version,
   files:records.map(({bytes,sha256})=>({bytes,sha256}))})
-export const contentManifest=item=>manifestBytes(item,item.keys.map(key=>files[key]))
+/**
+ * @param {{id: string, version: number, keys: string[]}} item
+ * @returns {string}
+ */
+export const contentManifest=item=>manifestBytes(item,item.keys.map(key=>fileTable[key]))
+/**
+ * @param {unknown} revision
+ * @returns {{bytes: number, sha256: string}}
+ */
 export function manifestRecord(revision){
   const match=typeof revision==='string'&&/^([1-9][0-9]{0,4})-([a-f0-9]{64})$/.exec(revision)
   if(!match||Number(match[1])>16384)throw Error('Invalid library revision.')
   return {bytes:Number(match[1]),sha256:match[2]}
 }
+/** @param {{sha256: string}} record */
 export const objectName=record=>'library/'+record.sha256
 export const libraryItems=contentItems.filter(item=>item.distributable)
-export const libraryObjects=new Map(libraryItems.flatMap(item=>[manifestRecord(item.revision),...item.keys.map(k=>files[k]),...(item.preview?[item.preview]:[])]
-  .map(record=>[objectName(record),record])))
+export const libraryObjects=new Map(libraryItems.flatMap(item=>[manifestRecord(item.revision),...item.keys.map(k=>fileTable[k]),...(item.preview?[item.preview]:[])]
+  .map(record=>/** @type {[string, {bytes: number, sha256: string}]} */ ([objectName(record),record]))))

@@ -1,6 +1,6 @@
 import {directLibrary} from '../platform/library-cache.js'
 import * as T from 'three'
-import {contentImage} from '../platform/content.js'
+import {contentImage} from '../platform/content.ts'
 import {libraryId,skinSamples} from './parameters.js'
 
 // Overlap opposite edges in both directions. Layer 0 holds sRGB + roughness,

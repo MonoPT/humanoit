@@ -4,7 +4,7 @@ import {readyGarmentMaps} from '../clothing/shader.js'
 import {captureViews,projectionKey} from './controls.js'
 import {CommandError} from './errors.js'
 import {versionOf} from './outfit.js'
-import {maxEncoded} from './wizard-protocol.js'
+import {maxEncoded} from './wizard-protocol.ts'
 
 // Use the same full-body gate as captureBranch. Project posed joints into
 // that view first, then render a smaller frustum, never enlarge its pixels.

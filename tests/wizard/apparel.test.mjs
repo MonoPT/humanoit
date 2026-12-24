@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {commands} from '../../src/automation/wizard-protocol.js'
+import {commands} from '../../src/automation/wizard-protocol.ts'
 import {createWizard,previewSlots,reduceWizard,restoreBranchDecisions} from '../../src/wizard/model.js'
 import {apparelNextStep,canAcceptDraft,draftExceptions,openDefects} from '../../src/wizard/apparel.js'
 

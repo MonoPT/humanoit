@@ -5,7 +5,7 @@ import {hairStep} from './hair-guidance.js'
 import {headStep} from '../wizard/head.js'
 import {fitReferences,isFittingBranch} from '../wizard/model.js'
 import {nodeSchedule,nodePhase} from '../wizard/status.js'
-import {maxEncoded} from './wizard-protocol.js'
+import {maxEncoded} from './wizard-protocol.ts'
 
 // One bounded upload per capture grant, discarded with the paired session.
 const transfers=new WeakMap()

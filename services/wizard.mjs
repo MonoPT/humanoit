@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto'
 import {mkdir,readFile,rename,rm,writeFile} from 'node:fs/promises'
 import {homedir} from 'node:os'
 import {join} from 'node:path'
-import {providerConfig} from './api-keys.mjs'
+import {providerConfig} from './api-keys.ts'
 
 const gemini='https://generativelanguage.googleapis.com/v1beta/models/gemini-nano-banana-3:generateContent'
 const tripo='https://openapi.tripo3d.ai/v3'

@@ -1,7 +1,7 @@
 import {z} from 'zod'
 import {shaderOptions,materialFields} from '../clothing/shader-settings.js'
 import {chunk} from './garment-import-protocol.js'
-import {shader} from './outfit-protocol.js'
+import {shader} from './outfit-protocol.ts'
 
 const version=z.uuidv4()
 const id=z.string().regex(/^[A-Za-z0-9_-]{1,80}$/)

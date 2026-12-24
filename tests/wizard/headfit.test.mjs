@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {commands} from '../../src/automation/headfit-protocol.js'
+import {commands} from '../../src/automation/headfit-protocol.ts'
 import {headFit,cleanup} from '../../src/automation/headfit.js'
 
 const marks=[[301,351],[403,356],[499,357],[608,356],[451,440],[451,465],[443,612]]

@@ -7,7 +7,7 @@ import {mkdtemp,readFile,rm,stat} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {createCompanion} from '../../companion/server.mjs'
-import {pairing} from '../../companion/pairing.mjs'
+import {pairing} from '../../companion/pairing.ts'
 
 const editor='https://example.test',preview='http://127.0.0.1:5850'
 const nonce=randomUUID()

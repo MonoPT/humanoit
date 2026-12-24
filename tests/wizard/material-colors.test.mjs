@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {commands} from '../../src/automation/controls-protocol.js'
+import {commands} from '../../src/automation/controls-protocol.ts'
 import {run} from '../../src/automation/controls.js'
 import {checkedPair,defaultEyes} from '../../src/portrait/creator-eyes.js'
 import {eyeLook} from '../../src/portrait/eye-settings.js'

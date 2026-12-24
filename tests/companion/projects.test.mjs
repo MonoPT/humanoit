@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {strToU8,zipSync} from 'fflate'
 import {capabilities,companionServer} from '../../companion/main.mjs'
-import {pairing} from '../../companion/pairing.mjs'
+import {pairing} from '../../companion/pairing.ts'
 import {companionProjects,projectsRoute} from '../../src/platform/web/companion-projects.js'
 import {createProjectStore} from '../../src/platform/web/project-store.js'
 

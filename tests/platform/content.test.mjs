@@ -7,7 +7,7 @@ import {createServer} from 'node:http'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {packageBase,supportsPackageRoute} from '../../services/package-catalog.mjs'
-import {libraryStore} from '../../services/content-store.mjs'
+import {libraryStore} from '../../services/content-store.ts'
 import {packageHandler} from '../../services/package-service.mjs'
 import {libraryProtocol,localFeet,contentItems,libraryItems,contentManifest,contentOrigin,manifestRecord,libraryObjects,objectName,
   libraryRoute,libraryStatusRoute} from '../../services/content-catalog.mjs'
@@ -231,7 +231,7 @@ test('public Footsie revisions are starter downloads and exclude the original ca
 })
 
 test('a verified prior starter adds both foot packages once, preserving local studies and offline work',async()=>{
-  const {syncLibrary}=await import('../../src/platform/library-sync.js')
+  const {syncLibrary}=await import('../../src/platform/library-sync.ts')
   const items=contentItems.filter(item=>item.kind==='feet')
   const keys=items.flatMap(item=>item.keys)
   const installed=new Set(),calls=[]
@@ -255,7 +255,7 @@ test('a verified prior starter adds both foot packages once, preserving local st
 })
 
 test('only verified older first-party packages with unchanged terms update on workspace open',async()=>{
-  const {releases,syncLibrary}=await import('../../src/platform/library-sync.js')
+  const {releases,syncLibrary}=await import('../../src/platform/library-sync.ts')
   for(const item of libraryItems.filter(item=>item.publisher==='Humanoit'&&item.source===contentOrigin)){
     const recorded=releases.find(r=>r.id===item.id&&r.version===item.version)
     assert.ok(recorded,'Record the release pins for '+item.id)

@@ -76,7 +76,7 @@ test('changing the install folder still finds the same projects and keys',async 
   const script=`
     import {createServer} from 'node:http'
     import {readFileSync} from 'node:fs'
-    import {keyStore} from ${JSON.stringify(new URL('../../services/api-keys.mjs',import.meta.url).href)}
+    import {keyStore} from ${JSON.stringify(new URL('../../services/api-keys.ts',import.meta.url).href)}
     import {projectMiddleware} from ${JSON.stringify(new URL('../../services/projects.mjs',import.meta.url).href)}
     const [save]=process.argv.slice(1),keys=keyStore()
     if(save)keys.save({gemini:'test-gemini'})

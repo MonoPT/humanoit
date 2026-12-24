@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {commands} from '../../src/automation/outfit-protocol.js'
+import {commands} from '../../src/automation/outfit-protocol.ts'
 import {run} from '../../src/automation/outfit.js'
 import {checkPattern} from '../../src/automation/pattern.js'
 import {decodeMotion,garmentInput} from '../../src/clothing/nedo.js'

@@ -6,7 +6,7 @@ import {managed,modelRoute,packageBase,supportsPackageRoute} from '../../service
 import {currentCompanion,ensureCompanion,localFetch} from '../platform/companion.js'
 import {attr,button,div,h,icon,info,span} from './ui.js'
 import {editorFileSize} from './editor-file-size.js'
-import {libraryStatus} from '../platform/content.js'
+import {libraryStatus} from '../platform/content.ts'
 import {CompanionUpdateRequired,packageSize,transferPackage,terms} from './package-install.js'
 import './editor.css'
 import './packages.css'

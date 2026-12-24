@@ -18,11 +18,25 @@
     "src/platform/packages.ts",
     "src/platform/table.ts",
     "src/platform/linear-png.ts",
+    "src/platform/content.ts",
+    "src/platform/library-sync.ts",
     "src/automation/files-protocol.ts",
+    "src/automation/design-protocol.ts",
+    "src/automation/headfit-protocol.ts",
+    "src/automation/outfit-protocol.ts",
+    "src/automation/controls-protocol.ts",
+    "src/automation/wizard-protocol.ts",
     "services/package-download.ts",
+    "services/api-keys.ts",
+    "services/content-store.ts",
+    "companion/pairing.ts",
     "src/hair-studio/types.ts",
     "src/hair-studio/alembicExport.ts",
     "src/math/mesh.js",
-    "services/package-catalog.mjs"
+    "src/platform/companion.js",
+    "src/platform/pack-reader.js",
+    "services/package-catalog.mjs",
+    "services/content-catalog.mjs",
+    "services/package-store.mjs"
   ]
 }

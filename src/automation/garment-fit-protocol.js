@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import {commands as controls} from './controls-protocol.js'
+import {commands as controls} from './controls-protocol.ts'
 
 const capture=controls.humanoit_capture
 const layer={

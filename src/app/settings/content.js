@@ -8,7 +8,7 @@ import '../community-share.css'
 import {communityRepository} from '../../content/community.js'
 import {communityAccessories,communityCharacterCount,communityCharacters,communityFeet,communityHands} from '../community.js'
 import {currentCompanion} from '../../platform/companion.js'
-import {libraryStatus,markLibrarySeen} from '../../platform/content.js'
+import {libraryStatus,markLibrarySeen} from '../../platform/content.ts'
 import {packageSize,terms,transferPackage} from '../package-install.js'
 import {attr,button,div,h,info,span} from '../ui.js'
 

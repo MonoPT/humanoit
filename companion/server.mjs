@@ -1,6 +1,6 @@
 import {packageRoutes} from '../services/package-catalog.mjs'
 import {createServer} from 'node:http'
-import {connectPage,pairing,readyPage} from './pairing.mjs'
+import {connectPage,pairing,readyPage} from './pairing.ts'
 
 // Exact paths only. Never expose a new local middleware or file API by accident.
 const routes=new Map([

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {BoxGeometry} from 'three'
 import {columns,overlap} from '../../src/precision/solve/head-volume.js'
 import {registeredFrames} from '../../src/wizard/comparison.js'
-import {commands} from '../../src/automation/wizard-protocol.js'
+import {commands} from '../../src/automation/wizard-protocol.ts'
 import {headStamp} from '../../src/wizard/head.js'
 
 function box(height,offset=0){

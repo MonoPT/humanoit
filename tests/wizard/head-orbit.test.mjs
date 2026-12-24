@@ -4,7 +4,7 @@ import {SphereGeometry} from 'three'
 import {MeshBVH} from 'three-mesh-bvh'
 import {anchors,headOffset,inHeadFrame} from '../../src/precision/solve/surface.js'
 import {headOrbit} from '../../src/precision/solve/head-orbit.js'
-import {commands} from '../../src/automation/headfit-protocol.js'
+import {commands} from '../../src/automation/headfit-protocol.ts'
 
 function fixture(){
   const g=new SphereGeometry(1,48,32).scale(70,110,90).translate(0,-5,-45)

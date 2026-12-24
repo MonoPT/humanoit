@@ -2,7 +2,7 @@ import {join} from 'node:path'
 import {companionPaths} from '../services/humanoit-home.mjs'
 import files from '../services/pack-files.json' with {type:'json'}
 import {contentItems,localFeet,manifestRecord} from '../services/content-catalog.mjs'
-import {importContent} from '../services/content-store.mjs'
+import {importContent} from '../services/content-store.ts'
 import {readVerified,readPackFile} from '../services/package-store.mjs'
 
 // An already-running Companion may predate these authorised local inputs.

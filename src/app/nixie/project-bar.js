@@ -3,7 +3,7 @@
 import {editorName} from './brand.js'
 import {h,div,span,icon,attr,button,tool} from '../ui.js'
 import {catalog,projectStore} from '../project-catalog.js'
-import {hasNewContent} from '../../platform/content.js'
+import {hasNewContent} from '../../platform/content.ts'
 import './project-bar.css'
 
 const pathOf=p=>p.file?p.path??(p.folder??projectStore.folder)+p.file:p.id?'Saved in this browser':'Unsaved project'

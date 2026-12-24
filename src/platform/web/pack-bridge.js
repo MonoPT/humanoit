@@ -2,7 +2,7 @@ import {characterBase,requiredKeys} from '../../../services/character-catalog.mj
 import {expectedHash,fileRoute,packageBase} from '../../../services/package-catalog.mjs'
 import files from '../../../services/pack-files.json' with {type:'json'}
 import {companion} from './companion.js'
-import {workspaceLibrary} from '../library-sync.js'
+import {workspaceLibrary} from '../library-sync.ts'
 import {requestContentFile} from '../content.js'
 import {contentFiles} from '../../../services/content-catalog.mjs'
 

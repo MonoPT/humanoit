@@ -3,7 +3,7 @@ import test from 'node:test'
 import {Client} from '@modelcontextprotocol/sdk/client/index.js'
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js'
 import {runEditorCommand} from '../../src/automation/editor.js'
-import {commands} from '../../src/automation/wizard-protocol.js'
+import {commands} from '../../src/automation/wizard-protocol.ts'
 import {dispatchWizard} from '../../src/automation/wizard.js'
 import {createWizard} from '../../src/wizard/model.js'
 

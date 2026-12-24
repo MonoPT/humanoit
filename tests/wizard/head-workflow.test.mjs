@@ -4,7 +4,7 @@ import {createWizard,reduceWizard,previewSlots} from '../../src/wizard/model.js'
 import {checkHeadOrder,headStep} from '../../src/wizard/head.js'
 import {nodePhase} from '../../src/wizard/status.js'
 import {dispatchWizard} from '../../src/automation/wizard.js'
-import {commands} from '../../src/automation/wizard-protocol.js'
+import {commands} from '../../src/automation/wizard-protocol.ts'
 import {wizardInstructions} from '../../src/wizard/handoff.js'
 
 function fixture(){

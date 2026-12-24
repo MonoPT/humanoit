@@ -247,7 +247,7 @@ test('surface-bound garments require piece and outfit motion evidence without a 
   piece.apparel=binding
   await bindApparel(ctx,nodes,{type:'approve',nodeId:piece.id})
   const {checkGarmentMotion}=await import('../../src/automation/controls.js')
-  const {commands}=await import('../../src/automation/controls-protocol.js')
+  const {commands}=await import('../../src/automation/controls-protocol.ts')
   const {versionOf}=await import('../../src/automation/outfit.js')
   const empty=()=>{}
   const previous=globalThis.document

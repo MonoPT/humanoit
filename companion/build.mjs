@@ -23,7 +23,7 @@ const read=async name=>readFile(await checkedSource(name),'utf8')
 // Do not copy the checkout recursively. A developer machine can contain
 // credentials, private character packs, exports and local Python environments.
 const sources=[
-  'companion/main.mjs','companion/update.mjs','companion/ports.mjs','companion/native.mjs','companion/server.mjs','companion/pairing.mjs',
+  'companion/main.mjs','companion/update.mjs','companion/ports.mjs','companion/native.mjs','companion/server.mjs','companion/pairing.ts',
   'services/humanoit-home.mjs','services/character-catalog.mjs','services/character-pins.json','services/character-download.mjs','services/character-install.mjs',
   'services/character-maps/index.mjs','services/character-maps/bake.mjs','services/character-maps/recipe.json',
   'services/managed-python.mjs',
@@ -32,9 +32,9 @@ const sources=[
   'services/character-head/index.mjs','services/character-head/convert.py',
   ...['rig','dna'].flatMap(group=>['index.mjs','convert.py','recipe.json'].map(file=>'services/character-'+group+'/'+file)),
   'src/math/mesh.js','src/platform/portrait-pigment.js','services/package-download.ts','services/safe-hair-package.mjs',
-  'services/content-catalog.mjs','services/accessory-catalog.json','services/content-store.mjs','services/package-catalog.mjs','services/anatomy-source.mjs','services/package-service.mjs','services/package-store.mjs','services/pack-files.json',
+  'services/content-catalog.mjs','services/accessory-catalog.json','services/content-store.ts','services/package-catalog.mjs','services/anatomy-source.mjs','services/package-service.mjs','services/package-store.mjs','services/pack-files.json',
   'services/epic-paths.mjs','services/epic-runtime.json','services/epic-tables.json',
-  'services/cloth-bake.mjs','services/speech.mjs','services/api-keys.mjs','services/gcloud.mjs','services/wizard.mjs','services/hair-studio.mjs','services/lips.mjs',
+  'services/cloth-bake.mjs','services/speech.mjs','services/api-keys.ts','services/gcloud.mjs','services/wizard.mjs','services/hair-studio.mjs','services/lips.mjs',
   'scripts/hair-studio/turnaround.mjs','services/safe-hair.mjs','scripts/hair-studio/safe-hair.py',
   'services/safe-hair-setup.mjs','services/safe-hair-assets.mjs','services/safe-hair-python.mjs',
   'scripts/hair-studio/build-safe-template.py','public/licenses/SAFE-Hair.txt',
@@ -60,10 +60,10 @@ const bundledSources=new Set([...entries,'services/humanoit-home.mjs','src/platf
   'src/clothing/shader-settings.js','src/automation/garment-maps-protocol.js','src/automation/sewing-protocol.js',
   'src/automation/garment-fit-protocol.js','src/automation/garment-capture-protocol.js',
   'src/automation/garment-import-protocol.js','src/automation/garment-bake-protocol.js',
-  'src/automation/wizard-protocol.js','src/automation/groom-protocol.js','src/automation/outfit-protocol.js',
+  'src/automation/wizard-protocol.ts','src/automation/groom-protocol.js','src/automation/outfit-protocol.ts',
   'src/automation/face-groom-protocol.js',
-  'src/automation/tool-catalog.js','src/automation/hair-guidance.js','src/automation/design-protocol.js','src/hair-studio/design/schema.js',
-  'src/studio/preview-fields.js','src/automation/controls-protocol.js','src/automation/files-protocol.ts','src/rig/bone-names.js','src/automation/fit-protocol.js','src/automation/headfit-protocol.js','src/platform/project-file.ts',
+  'src/automation/tool-catalog.js','src/automation/hair-guidance.js','src/automation/design-protocol.ts','src/hair-studio/design/schema.js',
+  'src/studio/preview-fields.js','src/automation/controls-protocol.ts','src/automation/files-protocol.ts','src/rig/bone-names.js','src/automation/fit-protocol.js','src/automation/headfit-protocol.ts','src/platform/project-file.ts',
   ...['dna','geometry','rig','archive'].map(name=>'services/character-body/'+name+'.mjs')])
 
 async function bundleMcp(stage){

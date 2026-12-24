@@ -1,7 +1,7 @@
 // Maintainer tools. Read the exact approved files, never a directory or archive.
 import {companionPaths} from '../services/humanoit-home.mjs'
 import {contentItems,bindingKey,contentManifest,manifestRecord,objectName} from '../services/content-catalog.mjs'
-import {importContent,libraryStore} from '../services/content-store.mjs'
+import {importContent,libraryStore} from '../services/content-store.ts'
 import {readPackFile,readVerified,validate} from '../services/package-store.mjs'
 import files from '../services/pack-files.json' with {type:'json'}
 

@@ -7,7 +7,7 @@ import {precisionLayer} from '../../src/head/precision.js'
 import {fitSamples,validationStats} from '../../src/precision/solve/fit.js'
 import {measureSurface,point} from '../../src/precision/solve/surface.js'
 import {reviewHeadFit} from '../../src/precision/solve/head-review.js'
-import {commands} from '../../src/automation/headfit-protocol.js'
+import {commands} from '../../src/automation/headfit-protocol.ts'
 
 // Synthetic eye and forehead patches. A fitted eye control creates an
 // inversion only at blink 68. The scan also has a smooth forehead bump.

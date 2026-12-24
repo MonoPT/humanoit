@@ -4,7 +4,7 @@ import {createServer} from 'node:http'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {test} from 'node:test'
-import {keyStore,keysMiddleware,providerConfig} from '../../services/api-keys.mjs'
+import {keyStore,keysMiddleware,providerConfig} from '../../services/api-keys.ts'
 import {createService} from '../../services/hair-studio.mjs'
 import {createLipService} from '../../services/lips.mjs'
 

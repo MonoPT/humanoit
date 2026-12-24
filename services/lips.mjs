@@ -1,4 +1,4 @@
-import {providerConfig} from './api-keys.mjs'
+import {providerConfig} from './api-keys.ts'
 import {gcloudToken} from './gcloud.mjs'
 
 // Hair Studio's concept service caches paid designs and adds wig instructions.

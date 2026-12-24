@@ -1,5 +1,5 @@
 import {CommandError} from './errors.js'
-import {commands} from './headfit-protocol.js'
+import {commands} from './headfit-protocol.ts'
 import {attachPack} from '../platform/pack-reader.js'
 import {anchors,featureMarks} from '../precision/solve/surface.js'
 import {orbitImage} from './head-orbit-image.js'
