@@ -1,5 +1,7 @@
 import {clamp,smooth} from '../math/mesh.js'
-import {segments,ankleUnits,legBalance,solveAnkle} from './ankle-mechanics.js'
+import {linkMomentum,sumWrench} from './body-momentum.js'
+import {footAxis} from './sole-samples.js'
+import {segments,ankleUnits,solveAnkle} from './ankle-mechanics.js'
 
 // Imported clips may not provide loads or run the Dynamics IK pass.
 // Share the available weight between the supporting feet, including a
@@ -33,34 +35,38 @@ function soleArea(body,leg){
     if(selected.has(tri[i])&&selected.has(tri[i+1])&&selected.has(tri[i+2]))
       faces.push(tri[i],tri[i+1],tri[i+2])
   }
-  return (p,pressure,forward,estimate=false)=>{
+  return (p,pressure,estimate=false)=>{
     if(!pressure&&!estimate)return
-    let total=0,moment=0,patch=0,center=0
+    let total=0,x=0,z=0,patch=0,px=0,pz=0
     for(let i=0;i<faces.length;i+=3){
       const a=faces[i]*3,b=faces[i+1]*3,c=faces[i+2]*3
       const area=Math.abs((p[b]-p[a])*(p[c+2]-p[a+2])-(p[c]-p[a])*(p[b+2]-p[a+2]))
       for(let j=i;j<i+3;j++){
         const k=3*faces[j]
         if(p[k+1]>.025)continue
-        const x=forward(p[k],p[k+2]),w=area*(pressure?.[faces[j]]??0)
-        total+=w;moment+=x*w
+        const w=area*(pressure?.[faces[j]]??0)
+        total+=w;x+=p[k]*w;z+=p[k+2]*w
         // A plain motion clip need not have pressure pads enabled.
         // Estimate the rolling contact patch, never an additional load.
         if(estimate){
           const weight=area*smooth(.022,.003,p[k+1])
-          patch+=weight;center+=weight*x
+          patch+=weight;px+=weight*p[k];pz+=weight*p[k+2]
         }
       }
     }
-    return total>1e-12?moment/total:patch>1e-12?center/patch:undefined
+    return total>1e-12?[x/total,0,z/total]:patch>1e-12?[px/patch,0,pz/patch]:undefined
   }
 }
 
 // The lab and playback use the same material sections and moment arms.
 // Increasing the outer fat layer must not increase the force capacity.
-export function ankleSystem(body,rest,leg){
+export function fittedAnkleUnits(leg){
   const [,,w,d]=leg.section(.65)
-  const units=ankleUnits(leg.basis.length,w*d/.00375,leg.layout.offsets)
+  return ankleUnits(leg.basis.length,w*d/.00375,leg.layout.offsets)
+}
+
+export function ankleSystem(body,rest,leg){
+  const units=fittedAnkleUnits(leg)
   const foot=leg.ids.ball*3
   const length=Math.hypot(...Array.from(rest.joints.slice(foot,foot+3),(v,i)=>v-rest.joints[3*leg.ids.foot+i]))
   return {units,foot,length,sole:soleArea(body,leg)}
@@ -68,27 +74,70 @@ export function ankleSystem(body,rest,leg){
 
 const scale=(n,max=2)=>Number.isFinite(n)?clamp(n*.01,0,max):1
 
+const lever=(p,q,axis)=>(p[2]-q[2])*axis[0]-(p[0]-q[0])*axis[2]
+
+// A rolled foot and its shank need not share a transverse axis. Apply
+// the same sole force to both free bodies before resolving each moment.
+function balanceLeg(links,ankle,knee,ball,ankleAxis,shinAxis,cop,force,gravity,time,last){
+  const elapsed=time-last?.time,dt=elapsed>0&&elapsed<=.12?elapsed:0
+  const span=dt&&last.dt ? .5*(dt+last.dt):0
+  function segment(a,b,{center,mass,inertia},before){
+    const d=b.map((v,i)=>v-a[i]),length=Math.hypot(...d)||1
+    const p=a.map((v,i)=>v+center*d[i])
+    // Keep angular history per unit inertia. A live weight edit changes
+    // strength of the reaction, not the measured velocity or sway clock.
+    const link=linkMomentum(p,d.map(x=>x/length),mass,1,0,dt,span,before)
+    link.dt=dt
+    link.mass=mass
+    if(span)link.spin=link.spin.map(x=>x*inertia)
+    return link
+  }
+  const distal=segment(ankle,ball,links.foot,last?.distal)
+  const proximal=segment(knee,ankle,links.shank,last?.proximal)
+  // The acceleration belongs to the middle key, not the newest one.
+  // Use those lever arms for inertia; keep gravity and sole load live.
+  function load(parts,pivot,axis,priorPivot,priorAxis){
+    let x=0,y=-force,moment=lever(cop,pivot,axis)*force
+    for(const l of parts){
+      y+=l.mass*gravity
+      moment-=lever(l.p,pivot,axis)*l.mass*gravity
+    }
+    if(span){
+      const moving=parts.map((l,i)=>({p:(i?last.proximal:last.distal).p,force:l.force,spin:l.spin}))
+      const w=sumWrench(moving,priorPivot)
+      x=w.force[2]*priorAxis[0]-w.force[0]*priorAxis[2]
+      y+=w.force[1]
+      moment+=w.moment[0]*priorAxis[0]+w.moment[1]*priorAxis[1]+w.moment[2]*priorAxis[2]
+    }
+    return {x,y,moment}
+  }
+  const ankleLoad=load([distal],ankle,ankleAxis,last?.ankle,last?.ankleAxis)
+  const kneeLoad=load([distal,proximal],knee,shinAxis,last?.knee,last?.shinAxis)
+  return {time,dt,distal,proximal,ankle,knee,ankleAxis,shinAxis,ankleLoad,kneeLoad}
+}
+
 // Reduced playback solve: infer the ankle moment from the moving foot
 // and its support. No tetrahedral mesh, inspector or atlas in the loop.
-export function bindCalfLoad(body,rest,leg){
+export function bindCalfLoad(body,rest,leg,index){
+  const transverse=footAxis(rest,leg,index)
   const {units,foot,length,sole}=ankleSystem(body,rest,leg)
   const {basis}=leg
   return (frame,{space,load},pressure,{time,settings,solvedLoads},previous)=>{
     const ball=[frame.joints[foot],frame.joints[foot+1],frame.joints[foot+2]]
     const ankle=space.ankle.toArray(),knee=space.knee.toArray()
-    const dx=ball[0]-ankle[0],dz=ball[2]-ankle[2],span=Math.hypot(dx,dz)
-    const forward=(x,z)=>span>.001?(dx*x+dz*z)/span:0
+    const axis=transverse(frame)
+    const shin=space.out.toArray().map(x=>index?-x:x)
     const angle=clamp(space.pitch-basis.pitch,-.75,1)
     const flexion=clamp(space.flexion-basis.flexion,-.18,2.85)
     const mass=70*scale(settings?.weight,3),gravity=9.81*scale(settings?.gravity)
     // Dynamics already scales solved support by weight AND gravity.
     const force=.5*Math.max(0,load)*(solvedLoads?70*9.81:mass*gravity)
-    const pivot=forward(ankle[0],ankle[2])
-    const cop=force?sole(frame.positions,pressure,forward,true):undefined
-    const arm=cop==null?span*(.34+.66*smooth(0,.23,angle)):cop-pivot
-    const contacts=[{p:[pivot+arm,0],x:0,y:force}]
+    const reach=.34+.66*smooth(0,.23,angle)
+    const cop=(force&&sole(frame.positions,pressure,true))||
+      ankle.map((v,i)=>i===1?0:v+reach*(ball[i]-v))
+    const arm=lever(cop,ankle,axis)
     const links=segments(mass,length,basis.length)
-    const balance=legBalance(links,{ankle,knee,ball,gravity,time,forward,contacts},previous?.balance)
+    const balance=balanceLeg(links,ankle,knee,ball,axis,shin,cop,force,gravity,time,previous?.balance)
     const moment=balance.ankleLoad.moment
     const muscle=solveAnkle(units,{angle,knee:flexion,time,moment},previous?.muscle)
     return {balance,muscle,force,arm,gravity}

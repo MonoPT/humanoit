@@ -21,6 +21,24 @@ function region(x,z){
   return z<-.29?7:8
 }
 
+// Transport the transverse axis through toe-off. The ankle-to-ball
+// projection can vanish or point backwards. Keep the vertical component
+// too: on a rolled foot a vertical load can have no ankle lever at all.
+export function footAxis(rest,leg,index){
+  const {foot,ball}=leg.ids
+  const rot=f=>new Quaternion().fromArray(f.rotations,4*foot).normalize()
+  const inverse=rest.rotations&&rot(rest).invert()
+  const side=leg.basis.out.clone().multiplyScalar(index?-1:1)
+  return frame=>{
+    if(inverse&&frame.rotations)return side.clone().applyQuaternion(rot(frame).multiply(inverse)).toArray()
+    // Positions alone cannot distinguish a flipped foot from a turn.
+    // Follow the posed toes, falling back to the bind axis at vertical.
+    const j=frame.joints,x=j[3*ball]-j[3*foot],z=j[3*ball+2]-j[3*foot+2]
+    const span=Math.hypot(x,z)
+    return span>.001?[z/span,0,-x/span]:side.toArray()
+  }
+}
+
 // The contact set is bound in material space. At run time integrate the
 // bottom of each cell, not the ankle or a single extreme vertex.
 export function fitSole({anchor,triangles,jointNames},rest,leg,index){
@@ -58,16 +76,9 @@ export function fitSole({anchor,triangles,jointNames},rest,leg,index){
     cells[id>=7&&digital?toeCell(k):id].push([k,skin[i]])
   }
   const size=clamp(span*width/.0137,.42,2.3)
-  const rot=f=>new Quaternion().fromArray(f.rotations,4*leg.ids.foot).normalize()
+  const axis=footAxis(rest,leg,index)
   function sample(frame){
-    const transverse=frame.rotations&&rest.rotations?
-      leg.basis.out.clone().multiplyScalar(sign).applyQuaternion(rot(frame).multiply(rot(rest).invert())):null
-    const p=frame.positions,j=frame.joints
-    // The ankle-to-ball line can point straight down at toe-off.
-    // Its horizontal projection reverses even when yaw never changed.
-    // Transport the transverse foot axis instead.
-    const h=transverse?Math.hypot(transverse.x,transverse.z):0
-    const ax=h>.1?-transverse.z/h:fx,az=h>.1?transverse.x/h:fz
+    const p=frame.positions
     let floor=Infinity
     const patches=[]
     for(let id=0;id<cells.length;id++){
@@ -85,7 +96,7 @@ export function fitSole({anchor,triangles,jointNames},rest,leg,index){
       const k=(id===8&&!digital ? .33 : pads[id][1])*size
       patches.push({id,name:pads[id][0],y,k,x:x/sum,z:z/sum})
     }
-    return {patches,floor,axis:[az,0,-ax]}
+    return {patches,floor,axis:axis(frame)}
   }
   return sample
 }
