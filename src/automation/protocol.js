@@ -64,6 +64,7 @@ export function wizardNeedsFiles(name,args){
 
 export function permission(name,args){
   if(Object.hasOwn(design,name))return 'files'
+  if(name==='humanoit_set_pose'&&args?.source)return 'files'
   if(name==='humanoit_inspect')return 'inspect'
   if(Object.hasOwn(sewing,name))return 'files'
   if(Object.hasOwn(garmentCapture,name)||Object.hasOwn(garmentFit,name))return 'capture'

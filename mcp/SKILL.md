@@ -50,6 +50,15 @@ Read `humanoit://clothing` and `humanoit://clothing-materials` before assigning 
 3. Have an independent critic compare approved views against the worn result before reading maker notes. Record actual findings via `apparelVerdict`. Visible differences mean **REWORK**. Missing proof means **UNVERIFIED**. Correct the miss, renew stale evidence and repeat. Require distinct critic, maker and lead PASS records in that order. The lead must reopen every affected crop and close all outstanding revisions with `correction` and `closes`. Only then request normal review.
 4. Only the user may choose **Accept as shown** on a draft. Preserve exceptions through the outfit and Result. A save check verifies persistence alone. Never turn a draft decision into a quality pass.
 
+## Pose a character before baking a garment
+
+Stop motion, finish any active bake and release support locks. With editor control on an editable Creator character, use `humanoit_set_pose` for one undoable edit. There are two ways to start.
+
+- **Local angles** replace the named [x, y, z] offsets in degrees over the current stance. Other joints, the base stance and finger gestures stay in place. Query `humanoit_list_controls` for `pose.` and use the joint name between the dots in each ID. For a seated starting point on a relaxed body, try `{"space":"local","rotations":{"pelvis":[0,0,-4],"spine_03":[0,0,-10],"thigh_l":[0,0,95],"thigh_r":[0,0,95],"calf_l":[0,0,-100],"calf_r":[0,0,-100],"index_02_l":[0,0,30]}}`. Inspect the hips, feet and elbows before baking.
+- **Clip frame** requires project file access. Put a self-contained animated GLB with a MetaHuman, Mixamo or SOMA skeleton in Projects. Send `{"source":"seated_desk.glb","frame":15}` for half a second into the first skeletal clip. Frames start at 0 and use the editor’s 30 fps sampling. This replaces the body pose like **Keep this frame**, including root travel and finger motion. Follow with local angles to adjust individual joints.
+
+Use `rootOffsetMm` with either form or alone to set an additional [x, y, z] translation in millimetres, Y up. Read `humanoit_list_outfit` again and run `humanoit_bake_garment` for each pinned pattern. Verify `applied:true` with `humanoit_garment_bake_status`. To retain the pose in the exported GLB use `humanoit_export` with `{"preset":"rigged","name":"seated_desk"}`. The game preset returns to the neutral A-pose.
+
 ## Design editable hair from a portrait
 
 For a photo likeness, follow **Reconstruct a reference hairstyle** in `humanoit://hair`. Use local reference-hair.py for calibrated views and named strokes, propose family `reference`, then inspect applied lock centers with `humanoit_measure_hair_guides` and verify the rendered pair. Fix part, fringe and shoulder routing before adding curls.
