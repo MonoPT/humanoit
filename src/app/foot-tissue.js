@@ -147,7 +147,10 @@ export function openFootTissue(ctx,leg=false){
     const stats=scene.paint()
     scale.hidden=mode==='anatomy'
     const preview=mode==='thickness'?'Preview · gray pending fit · ':'Preview · pause to fit · '
-    description.textContent=(settling?preview:'')+legend(mode,stats,leg)
+    // Skin response hides every internal part. Only a selected part's
+    // readout still depends on the final fit.
+    const pending=settling&&(mode!=='lift'||selected)
+    description.textContent=(pending?preview:'')+legend(mode,stats,leg)
     if(selected){
       const drive=selected.kind==='pad'&&!leg?'Load '+percent(selected.pressure):
         selected.kind==='bone'?'':'Drive '+percent(selected.activation)
