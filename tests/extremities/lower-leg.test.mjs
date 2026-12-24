@@ -751,6 +751,36 @@ test('atlas fitting separates the two legs, preserves bone lengths and resets ac
   assert.deepEqual(atlas,original)
 })
 
+test('the atlas preserves knee clearance when the shin shortens between keys',()=>{
+  const {body,rest,frame}=fixture()
+  // Two flat articular patches in atlas millimetres. Interpolating two
+  // positions can shorten a shin while the bone rotations remain rigid.
+  const patch=y=>{
+    const points=[66,y,66,80,y,66,80,y,80,66,y,80],indices=[0,2,1,0,3,2]
+    if(y===380)for(let i=0;i<y;i+=10){
+      const k=points.length/3
+      points.push(66,i,66,80,i,80)
+      if(i)indices.push(k-2,k-1,k,k,k-1,k+1)
+    }
+    return {points:Float32Array.from(points),indices:Uint16Array.from(indices)}
+  }
+  const atlas=new Map([['tibia',patch(380)],['femur',patch(383)]])
+  const leg=bindLegAtlas(body,'left',rest,atlas)
+  const [shin,thigh]=leg.parts.map(p=>p.positions)
+  const gap=()=>Math.min(...thigh.filter((_,i)=>i%3===1))-Math.max(...shin.filter((_,i)=>i%3===1))
+  leg.update(rest)
+  const initial=thigh.slice(),h=gap()
+  assert.ok(h>0)
+  const y=frame.joints[4]
+  for(const depth of [.001,.008]){
+    frame.joints[4]=y-h-depth
+    leg.update(frame)
+    assert.ok(gap()>0&&gap()<h)
+  }
+  leg.update(rest)
+  assert.deepEqual(thigh,initial)
+})
+
 test('the exposed Achilles sheet spans heel to soleus even with a folded guide',()=>{
   const space={ankle:new Vector3(),out:new Vector3(1,0,0),up:new Vector3(0,1,0),front:new Vector3(0,0,1),length:.4}
   const faces=Uint16Array.of(0,1,2,0,2,3)

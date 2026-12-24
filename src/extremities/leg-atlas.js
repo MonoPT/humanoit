@@ -5,6 +5,7 @@ import {coverField} from './lower-leg-anatomy.js'
 import {insertionSteps} from './lower-leg-contours.js'
 import {heelInsertion,legCover} from './leg-cover.js'
 import {calfLayers} from './calf-layers.js'
+import {bindKneeClearance} from './knee-clearance.js'
 import {muscleDrive} from './calf-fibres.js'
 import {calfSurface} from './calf-surface.js'
 import {achillesSurface} from './calf-achilles.js'
@@ -66,6 +67,7 @@ export function bindLegAtlas(body,side,rest,atlas){
   cover.dispose()
   const seatHeel=heelInsertion(bindings)
   const motion=pivots(leg,rest,bindings)
+  const separate=bindKneeClearance(bindings,basis,motion.ids)
   const rows=[]
   for(let i=-insertionSteps;i<=98;i++)rows[i]={section:section(i/100)}
   const field=coverField(body,new Map(Array.from({length:99+insertionSteps},(_,i)=>[i-insertionSteps,rows[i-insertionSteps]])),index)
@@ -150,6 +152,7 @@ export function bindLegAtlas(body,side,rest,atlas){
     motion.ids.get('patella').shift.addScaledVector(up,radius*(1-Math.cos(angle))*.29)
       .addScaledVector(out,.013*basis.length*deep)
     const skinPoints=leg.envelope(frame,space)
+    separate()
     field(skinPoints,space)
     for(const {part,bind,bone,samples,follow} of ordered){
       const {positions:p,key}=part,rig=bone?motion.ids.get(bone):calf
