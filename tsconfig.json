@@ -20,6 +20,8 @@
     "src/platform/linear-png.ts",
     "src/automation/files-protocol.ts",
     "services/package-download.ts",
+    "src/hair-studio/types.ts",
+    "src/hair-studio/alembicExport.ts",
     "src/math/mesh.js",
     "services/package-catalog.mjs"
   ]

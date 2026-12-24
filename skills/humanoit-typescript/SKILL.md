@@ -15,7 +15,7 @@ Humanoit keeps existing `.js`/`.mjs` files working without a transpile step. New
 | High-fan-in core module (dozens or 100+ callers) | Keep `.js`/`.mjs`, add `// @ts-check` + JSDoc types, add to `tsconfig.json` `include` | `src/math/mesh.js` (179 callers), `services/package-catalog.mjs` (37 callers) |
 | New pure helper, protocol, or service module | Write as `.ts` from the start and add to `tsconfig.json` `include` | `src/automation/files-protocol.ts` |
 
-Do not convert unrelated files in the same pull request. Prefer modules where types catch real nullability, union, or contract mistakes.
+Do not convert unrelated files in the same pull request. Prefer modules where types catch real nullability, union, or contract mistakes. When you are already modifying an existing `.js`/`.mjs` module and it is small to medium with few callers, adapt it to `.ts` as part of the change instead of leaving new logic untyped.
 
 ## Write clean, human-auditable code
 
