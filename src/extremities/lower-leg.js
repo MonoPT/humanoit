@@ -7,6 +7,7 @@ import {smooth,clamp,normals} from '../math/mesh.js'
 import {bindHeel} from './lower-leg-heel.js'
 import {calfStiffness,calfTransmission,legValue as value,lowerLegControls} from './foot-response.js'
 import {paths,profile,surfaceModes,calfShape,calfLayout} from './lower-leg-contours.js'
+import {calfReplay} from '../dynamics/calf-solid.js'
 import {calfStep,loadedCalf} from './lower-leg-motion.js'
 import {bindCalfLoad,bindStance} from '../dynamics/calf-load.js'
 import {calfFibres} from './calf-fibres.js'
@@ -285,17 +286,40 @@ function bindLeg(body,rest,index){
   }
   const fibres=calfFibres(section,length,points,area,layout)
   const transmission=calfTransmission(rest,index)
-  function skinLift(frame,digits,indices,values){
+  const padding=rest.calfPadding?.[index]??0
+  let field
+  function skinLift(frame,digits,indices,values,defer){
     const gain=.01*value(digits,sides[index],'calfResponse')*transmission
     const state=frame.calfMotion?.[index]
-    const drive=state?.drive??sample(frame,frame.dynamics?.loads??frame.footLoads).drive
-    fibres.push(drive,state?.glide??0)
-    let peak=0
     values.fill(0)
+    if(!gain)return {peak:0,gain}
+    const drive=state?.drive??sample(frame,frame.dynamics?.loads??frame.footLoads).drive
+    // Cached previews carry the modal coefficients, not the fitted field.
+    // Only reuse a live field if it writes to this binding's own points.
+    if(drive.solid0!=null&&field===undefined){
+      const live=cache.get(rest.positions)?.legs[index]
+      if(live?.points===points)field=live.volumeField
+      if(field===undefined){
+        const input={basis,points,section,layout,padding}
+        if(defer?.(input,result=>{field??=result}))return {pending:true}
+        field=calfReplay(input).finish()
+      }
+    }
+    const solid=drive.solid0!=null&&field
+    // The solid replaces sway and the broad fibre bulge. Use the recorded
+    // displacement, not another solve, and omit travel along the shin.
+    fibres.push(solid?{...drive,out:0,front:0}:drive,state?.glide??0)
+    if(solid){
+      for(const p of points)p.dx=p.dy=p.dz=0
+      solid.displace(drive)
+    }
+    const fullness=state?.fullness??0
+    let peak=0
     for(const p of points){
       const i=indices[p.k/3]
       if(i<0)continue
-      const mm=1000*gain*Math.abs(p.lift)
+      const radial=solid?p.a*p.dx+p.b*p.dz:0
+      const mm=1000*gain*Math.abs(p.lift+fullness*p.fill+radial)
       values[i]=mm/4
       peak=Math.max(peak,mm)
     }

@@ -4,25 +4,37 @@ import {calfCover,profile,shinBones} from '../extremities/lower-leg-contours.js'
 const ids=['medial','lateral','soleus','anterior']
 const lo=.10,hi=.94
 
-// The core follows the shank; two active layers, a fascial sheet and a
-// softer subcutaneous ring ending in a skin membrane surround it. Material
-// coordinates keep the embedding independent of current pose and world up.
-export function calfCage(leg,padding,sides,rows,sliding=false){
+// Send rest sections rather than thousands of nodes and tets to the
+// inspector worker. Both paths sample the same heights and bone offsets.
+export function sampleCage({basis,section,layout},padding,sides,rows,sliding=false){
   // In the moving model a thin low-shear layer separates the fascia
   // from the mobile padding. Opposing material points have independent
   // displacements but transmit normal and tangential traction.
   const levels=sliding?[0,.45,.873,.915,1]:[0,.45,.873,1]
-  const rings=levels.length
-  const {basis,layout,section}=leg
-  const nodes=[],cells=[]
-  const node=(j,i,r)=>rings*(j*sides+(i+sides)%sides)+r
+  const sections=[]
   for(let j=0;j<=rows;j++){
     const t=lo+(hi-lo)*j/rows
-    const [cx,cz,rx,rz]=section(t)
-    const [bx,bz,bw,bd]=section(t,true)
-    const [tibia,fibula]=shinBones.map((shape,i)=>{
-      const [u,v,w,d]=profile(shape[3],100*t)
-      const shift=i?Math.max(0,-bz-.022*basis.length):0
+    sections.push([t,section(t),section(t,true)])
+  }
+  return {sides,rows,levels,sections,sliding,length:basis.length,layout,padding}
+}
+
+export function calfCage(leg,padding,sides,rows,sliding=false){
+  return buildCage(sampleCage(leg,padding,sides,rows,sliding))
+}
+
+// The core follows the shank; two active layers, a fascial sheet and a
+// softer subcutaneous ring ending in a skin membrane surround it. Material
+// coordinates keep the embedding independent of current pose and world up.
+export function buildCage(shape){
+  const {levels,sections,sliding,length,layout,padding}=shape
+  const {node,sides,rows,rings,embed}=cageGrid(shape)
+  const nodes=[],cells=[]
+  for(let j=0;j<=rows;j++){
+    const [t,[cx,cz,rx,rz],[bx,bz,bw,bd]]=sections[j]
+    const [tibia,fibula]=shinBones.map((bone,i)=>{
+      const [u,v,w,d]=profile(bone[3],100*t)
+      const shift=i?Math.max(0,-bz-.022*length):0
       return [(bx+u*bw-cx)/rx,(bz+v*bd+shift-cz)/rz,w*bw/rx,d*bd/rz]
     })
     let nearest=Infinity,attachment
@@ -31,7 +43,7 @@ export function calfCage(leg,padding,sides,rows,sliding=false){
       const angle=i*2*Math.PI/sides,a=Math.cos(angle),b=Math.sin(angle)
       // An added layer goes outside the resting fascia. Increasing it
       // must not silently remove active material or move the bone shafts.
-      const cover=padding*basis.length*calfCover(t,b)
+      const cover=padding*length*calfCover(t,b)
       for(const [ring,f] of levels.entries()){
         const u=(tibia[0]+tibia[2]*a)*(1-f)+a*f
         const z=(tibia[1]+tibia[3]*b)*(1-f)+b*f
@@ -57,7 +69,7 @@ export function calfCage(leg,padding,sides,rows,sliding=false){
         }
         const sum=Math.max(1,weights.reduce((a,b)=>a+b,0))
         const pad=ring===rings-1?cover:0
-        nodes.push({position:[cx+u*rx+a*pad,t*basis.length,cz+z*rz+b*pad],ring,
+        nodes.push({position:[cx+u*rx+a*pad,t*length,cz+z*rz+b*pad],ring,
           weights:weights.map(x=>x/sum),skin:ring===rings-1,fascia:ring===2,
           fixed:ring===0||j===0||j===rows})
       }
@@ -73,6 +85,12 @@ export function calfCage(leg,padding,sides,rows,sliding=false){
     for(const a of [1,2,4])for(const b of [1,2,4])if(a!==b)
       cells.push({ids:[v(0),v(a),v(a+b),v(7)],cover:r>=2,glide:sliding&&r===2,braced:sliding&&r<2})
   }
+  return {nodes,cells,node,embed,sides,rows,rings}
+}
+
+export function cageGrid({sides,rows,levels}){
+  const rings=levels.length
+  const node=(j,i,r)=>rings*(j*sides+(i+sides)%sides)+r
   function embed({t,a,b}){
     const j0=clamp((t-lo)*rows/(hi-lo),0,rows),j=Math.min(Math.floor(j0),rows-1)
     const i0=Math.atan2(b,a)*sides/(2*Math.PI),i=Math.floor(i0)
@@ -82,5 +100,5 @@ export function calfCage(leg,padding,sides,rows,sliding=false){
     const w=[(1-u)*(1-v),u*(1-v),(1-u)*v,u*v]
     return {ids,w}
   }
-  return {nodes,cells,node,embed,sides,rows,rings}
+  return {node,embed,sides,rows,rings}
 }

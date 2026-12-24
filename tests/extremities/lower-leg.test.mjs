@@ -1,3 +1,6 @@
+import {replayFit} from '../../src/app/calf-replay.js'
+import {buildCage} from '../../src/dynamics/calf-cage.js'
+import {projectCalf} from '../../src/dynamics/calf-projection.js'
 import {calfSolid} from '../../src/dynamics/calf-solid.js'
 import {tissueActivity} from '../../src/dynamics/tissue-activity.js'
 import {calfVolume} from '../../src/dynamics/calf-volume.js'
@@ -697,6 +700,77 @@ test('moving internal sections push the native skin, conserve flux and match the
   assert.ok(leg.skinLift(frame,digits,map,values).peak>0)
   assert.notDeepEqual(prior,values)
   assert.equal(leg.skinLift(frame,{},map,values).peak,0)
+})
+
+test('Skin response projects recorded calf volume even on a cold or superseded fit',()=>{
+  const {body,rest,frame}=fixture()
+  const padded=shapeCalves(body,rest,[null,{calfFat:48}])
+  const digits={left:{calfResponse:65},right:{calfResponse:80}},loads=[1,.7]
+  const motion={time:0,settings:{calfVolume:true}}
+  const both=applyLowerLeg(body,padded,structuredClone(frame),digits,loads,null,motion)
+  const previous=both.map(({drive})=>({drive:{...drive,out:.003,front:-.002},glide:.004,fullness:.5}))
+  const replay=structuredClone(frame)
+  replay.calfMotion=applyLowerLeg(body,padded,replay,digits,loads,null,{time:0,replay:true,previous})
+  const prior=structuredClone(replay),cold=structuredClone(padded)
+  const map=Int32Array.from({length:body.anchor.length/3},(_,i)=>i),values=new Float32Array(map.length)
+  const delta=new Vector3(),start=new Vector3()
+  for(const index of [0,1]){
+    assert.ok(previous[index].drive.solid0!=null)
+    const leg=lowerLeg(body,cold,index)
+    // The inspector may outlive the most recent binding to these positions.
+    if(index)lowerLeg(body,{...cold,joints:cold.joints.slice()},index)
+    const {out,front}=leg.sample(replay,loads).space
+    const {peak}=leg.skinLift(replay,digits,map,values)
+    let max=0
+    for(const {k,a,b} of leg.points){
+      delta.fromArray(replay.positions,k).sub(start.fromArray(frame.positions,k))
+      const mm=1000*Math.abs(a*delta.dot(out)+b*delta.dot(front))
+      max=Math.max(max,mm)
+      assert.ok(Math.abs(values[k/3]*4-mm)<.0001)
+    }
+    assert.ok(max>.1&&Math.abs(peak-max)<.0001)
+    assert.equal(leg.skinLift(replay,digits,map,values).peak,peak)
+  }
+  assert.deepEqual(replay,prior)
+})
+
+test('a deferred calf fit ignores a late binding and falls back on a worker error',t=>{
+  const original=globalThis.Worker,jobs=[]
+  t.after(()=>{if(original)globalThis.Worker=original;else delete globalThis.Worker})
+  globalThis.Worker=class extends EventTarget{
+    postMessage(data){this.input=structuredClone(data);jobs.push(this)}
+    terminate(){this.closed=true}
+  }
+  const {body,rest,frame}=fixture()
+  const digits={left:{calfResponse:75}}
+  frame.calfMotion=applyLowerLeg(body,rest,frame,digits,[1,0],null,{time:0,settings:{calfVolume:true}})
+  const map=Int32Array.from({length:body.anchor.length/3},(_,i)=>i)
+  const cold=()=>lowerLeg(body,structuredClone(rest),0)
+  function read(leg,start){
+    const values=new Float32Array(map.length)
+    const stats=leg.skinLift(frame,digits,map,values,start)
+    return stats.pending?null:values
+  }
+  const expected=read(cold()),leg=cold()
+  let paints=0
+  const fit=replayFit(()=>paints++)
+  assert.equal(read(cold(),fit.start),null)
+  fit.cancel()
+  assert.equal(read(leg,fit.start),null)
+  assert.equal(read(leg,fit.start),null)
+  assert.equal(jobs.length,2)
+  jobs[0].onmessage({data:null})
+  assert.equal(paints,0)
+  jobs[1].onmessage({data:projectCalf(buildCage(jobs[1].input),true)})
+  assert.deepEqual(read(leg,fit.start),expected)
+  const fallback=cold()
+  assert.equal(read(fallback,fit.start),null)
+  jobs[2].dispatchEvent(new Event('messageerror'))
+  assert.deepEqual(read(fallback,fit.start),expected)
+  assert.equal(paints,2)
+  assert.ok(jobs.every(job=>job.closed))
+  globalThis.Worker=class{constructor(){throw Error('blocked')}}
+  assert.deepEqual(read(cold(),fit.start),expected)
 })
 
 function crossings({positions,indices}){

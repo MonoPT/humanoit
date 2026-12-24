@@ -15,6 +15,7 @@ const percent=x=>fmt(x*100,0)+'%'
 const mm=x=>fmt(x,1)+' mm'
 
 function legend(mode,stats,leg){
+  if(stats?.pending)return 'Preparing skin response…'
   if(mode==='lift')return stats.gain?'Radial displacement · 0 to 4+ mm · peak '+mm(stats.peak):
     'Turn up Muscle response on this leg to see the skin displacement'
   if(mode==='contact')return 'Calf · depth change vs rest · 0 to '+tissueShiftMm+'+ mm · gray: not modeled'
@@ -129,8 +130,16 @@ export function openFootTissue(ctx,leg=false){
     else state.isolate=false
     refresh()
   }
+  // The Skin response map needs no internal meshes unless the readout
+  // tracks a selected part. Bring them up to date before revealing either.
+  const onlySkin=()=>state.mode==='lift'&&!state.selected
+  let skinVersion
   function refresh(){
     if(!model)return
+    if(skinVersion!=null&&!onlySkin()){
+      cancelAnimationFrame(raf)
+      return render()
+    }
     const {selected,mode}=state
     for(const b of layerButtons.children)pressed(b,state.layers.has(b.dataset.kind))
     pressed(isolate,state.isolate)
@@ -163,13 +172,19 @@ export function openFootTissue(ctx,leg=false){
     const frame=stage.model
     if(leg&&!model.current(frame.rest))return load(state.side,true)
     const pos=stage.figure.geometry.attributes.position
-    version=pos.version
     const displayed=pos.array.length===body.anchor.length?pos.array:frame.positions
+    if(onlySkin()){
+      skinVersion=pos.version
+      scene.update(frame,displayed,frame.digits??ctx.s.digits,true)
+      return refresh()
+    }
+    skinVersion=null
+    version=pos.version
     scene.update(frame,displayed,frame.digits??ctx.s.digits)
     refresh()
   }
   function requestFrame(){
-    if(!raf&&model&&version!==stage.figure.geometry.attributes.position.version)raf=requestAnimationFrame(render)
+    if(!raf&&model&&(skinVersion??version)!==stage.figure.geometry.attributes.position.version)raf=requestAnimationFrame(render)
   }
   async function load(id,refit=false){
     const ticket=++revision
@@ -210,7 +225,7 @@ export function openFootTissue(ctx,leg=false){
       else source.replaceChildren(leg?'Fitted atlas · relative drive, not measured force · ':'Estimated anatomy for animation · ',
         credit,' · © The Database Center for Life Science · CC BY 4.0')
       for(const b of layerButtons.children)b.hidden=!model.parts.some(p=>p.kind===b.dataset.kind)
-      scene??=footTissueScene(viewport,body,state,pick)
+      scene??=footTissueScene(viewport,body,state,pick,refresh)
       scene.set(model,refit)
       if(selected){
         state.selected=model.parts.find(p=>p.label===selected)
