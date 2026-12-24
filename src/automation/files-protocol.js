@@ -36,10 +36,13 @@ export const commands={
     outputSchema:fileResult.extend({status:z.enum(['queued','saved']).optional()})
   },
   humanoit_export:{
-    description:'Export a new GLB to the authorized Projects folder. Supply a name without extension. Animation requires a built rig. Review any terms in the editor. Uses current editor texture size and game bone names unless specified. boneNames applies to the game preset: mixamo writes mixamorig:Hips, plain writes mixamorigHips, godot and ue5 use those engines\' humanoid names.',
+    description:'Export a new GLB to the authorized Projects folder. Supply a name without extension. Animation requires a built rig. Review any terms in the editor. Uses current editor texture size and game bone names unless specified. boneNames applies to the game preset: mixamo writes mixamorig:Hips, plain writes mixamorigHips, godot and ue5 use those engines\' humanoid names. textures none writes the mesh, rig and shape keys with plain materials and no images. It leaves out lash and hair cards, since an image draws their outline.',
     inputSchema:z.strictObject({preset,name:basename.optional(),textureSize:textureSize.optional(),
+      textures:z.enum(['embedded','none']).optional(),
       boneNames:z.enum(boneNameIds).optional()}).refine(({preset,boneNames})=>!boneNames||preset==='game',
-      'boneNames requires the game preset.'),
-    outputSchema:z.strictObject({file:z.string().refine(validAsset),bytes:z.int().positive(),preset,textureSize})
+      'boneNames requires the game preset.').refine(({textures,textureSize})=>textures!=='none'||!textureSize,
+      'textureSize requires embedded textures.'),
+    outputSchema:z.strictObject({file:z.string().refine(validAsset),bytes:z.int().positive(),preset,
+      textureSize:textureSize.optional(),textures:z.literal('none').optional()})
   }
 }
