@@ -1,4 +1,4 @@
-import {problem} from './project-file.js'
+import {problem} from './project-file.ts'
 
 // Personal styles belong to the user's workspace. Both adapters expose the
 // same flat, read-only collection without mounting the Projects directory.

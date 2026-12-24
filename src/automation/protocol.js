@@ -2,7 +2,7 @@ import {z} from 'zod'
 
 import {commands as controls} from './controls-protocol.js'
 import {commands as design} from './design-protocol.js'
-import {commands as files} from './files-protocol.js'
+import {commands as files} from './files-protocol.ts'
 import {commands as wizard} from './wizard-protocol.js'
 import {commands as outfit} from './outfit-protocol.js'
 import {commands as faceGroom} from './face-groom-protocol.js'

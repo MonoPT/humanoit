@@ -1,5 +1,5 @@
 import {mountProjects} from '../../app/project-catalog.js'
-import {problem} from '../project-file.js'
+import {problem} from '../project-file.ts'
 import {handles} from './handles.js'
 import {browserProjects} from './projects.js'
 import {listHairstyles,readHairstyle} from './hairstyles.js'

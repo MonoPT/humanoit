@@ -1,6 +1,6 @@
 import {Vector3} from 'three'
 import {smooth} from '../math/mesh.js'
-import {linearPng} from '../platform/linear-png.js'
+import {linearPng} from '../platform/linear-png.ts'
 import {buildShell,shellSettings} from './fitted-shell.js'
 import {growPattern,releaseDamageChart} from './knit-damage.js'
 import {stockingDetail} from './stocking-pack.js'

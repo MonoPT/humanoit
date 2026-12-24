@@ -5,7 +5,7 @@ import {join} from 'node:path'
 import {humanoitPaths} from './humanoit-home.mjs'
 import {unzipSync} from 'fflate'
 
-import {validateGlb,validAsset,valid,validate,thumbnail,limit,extensions,problem,conflict} from '../src/platform/project-file.js'
+import {validateGlb,validAsset,valid,validate,thumbnail,limit,extensions,problem,conflict} from '../src/platform/project-file.ts'
 import {hairstylesFolder,validHairstyle,hairstylePreview,hairstyleRows,hairstyleLimit,checkHairstyle,
   hairstyleBytes,hairstyleChanged} from '../src/platform/hairstyles.js'
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex')

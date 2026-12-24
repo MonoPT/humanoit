@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import {validAsset} from '../platform/project-file.js'
+import {validAsset} from '../platform/project-file.ts'
 
 const fitId=z.uuidv4()
 const axis=z.enum(['y','z','negative'])

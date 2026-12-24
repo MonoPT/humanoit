@@ -1,3 +1,4 @@
+// @ts-check
 import {libraryProtocol,libraryRoute,libraryStatusRoute,contentItems} from './content-catalog.mjs'
 // Fixed publisher inputs. The library also accepts a manifest ID, resolved
 // only against allowlisted Humanoit objects. No client-supplied URLs or paths.
@@ -25,22 +26,47 @@ export const groups={
   stockings:{title:'Stocking detail',publisher:'Sakura Rabbit',license:'Rights review pending',
     use:'Fold, weave and tear maps. Only use locally converted files from a source you have permission to use.'}
 }
+/** @typedef {{bytes: number, sha256: string}} FilePin */
+/** @typedef {FilePin & {group?: string, legacy?: FilePin, original?: FilePin, previous?: FilePin[]}} PackFileRecord */
+/** @typedef {{count: number, bytes: number, missing: string[]}} PackageInventoryGroup */
+/** @typedef {keyof typeof groups} GroupId */
+
+/** @type {Record<string, PackFileRecord>} */
+const fileTable=files
+
 // Verify size and digest together, including supported earlier versions.
+/**
+ * @param {PackFileRecord} record
+ * @returns {FilePin[]}
+ */
 export function fileVersions(record){
-  return [record,record.legacy,record.original,...(record.previous??[])].filter(Boolean)
+  return [record,record.legacy,record.original,...(record.previous??[])].filter(/** @returns {pin is FilePin} */ pin=>Boolean(pin))
 }
+/**
+ * @param {PackFileRecord} record
+ * @param {number} size
+ * @returns {string | undefined}
+ */
 export function expectedHash(record,size){
   return fileVersions(record).find(pin=>pin.bytes===size)?.sha256
 }
+/**
+ * @param {PackFileRecord} record
+ * @param {number} size
+ * @param {unknown} hash
+ * @returns {boolean}
+ */
 export function matchesHash(record,size,hash){
   return Number.isSafeInteger(size)&&typeof hash==='string'&&
     fileVersions(record).some(pin=>pin.bytes===size&&pin.sha256===hash)
 }
-export const entries=Object.entries(files)
+export const entries=Object.entries(fileTable)
 export const footsieKeys=entries.filter(([,record])=>record.group==='footsie2'||record.group==='footsie2-profile').map(([key])=>key)
 export const textileKeys=entries.filter(([,record])=>record.group==='textiles').map(([key])=>key)
 export const packageBase='/api/humanoit/packages'
+/** @param {string} key */
 export const fileRoute=key=>packageBase+'/file/'+key
+/** @param {string} id */
 export const modelRoute=id=>packageBase+'/model/'+id
 export const models={
   face:{title:'Face landmarks',use:'Find facial features in a reference photo.',bytes:3758596,
@@ -63,33 +89,46 @@ export const conversions={
     use:'Download selected skull surfaces and simplify them locally for tissue simulation.'}
 }
 for(const [id,item] of Object.entries(conversions))Object.freeze(Object.assign(item,{
-  revision:id+'-v1-'+files[item.key].sha256
+  revision:id+'-v1-'+fileTable[item.key].sha256
 }))
 export const managed=Object.freeze({...models,...conversions})
 
+/** @type {Map<string, string[]>} */
 export const packageRoutes=new Map([
-  [packageBase,['GET']],
-  [libraryRoute,['GET','POST']],[libraryStatusRoute,['GET']],
-  ...characterRoutes,
-  ...entries.map(([key])=>[fileRoute(key),['GET']]),
-  ...Object.keys(managed).map(id=>[modelRoute(id),['GET','POST']])
+  /** @type {[string, string[]]} */ ([packageBase,['GET']]),
+  /** @type {[string, string[]]} */ ([libraryRoute,['GET','POST']]),
+  /** @type {[string, string[]]} */ ([libraryStatusRoute,['GET']]),
+  .../** @type {[string, string[]][]} */ ([...characterRoutes]),
+  ...entries.map(([key])=>/** @type {[string, string[]]} */ ([fileRoute(key),['GET']])),
+  ...Object.keys(managed).map(id=>/** @type {[string, string[]]} */ ([modelRoute(id),['GET','POST']]))
 ])
 
 // Older Companions reject unknown routes before CORS. Probing one would
 // look like a network failure and disconnect the entire editor session.
+/**
+ * @param {string} path
+ * @param {{lowerLeg?: boolean, library?: unknown}} [service]
+ * @returns {boolean}
+ */
 export function supportsPackageRoute(path,service){
   if(path===modelRoute('lowerLeg')||path===fileRoute(conversions.lowerLeg.key))return service?.lowerLeg===true
   if(path===libraryRoute||path===libraryStatusRoute)return service?.library===libraryProtocol
   return packageRoutes.has(path)
 }
 
+/**
+ * @param {Iterable<string>} present
+ * @returns {Record<GroupId, PackageInventoryGroup>}
+ */
 export function inventory(present){
   const found=new Set(present)
-  return Object.fromEntries(Object.keys(groups).map(id=>{
-    const list=id==='character'?requiredKeys:groups[id].keys??entries.filter(([,record])=>record.group===id).map(([key])=>key)
+  const groupTable=/** @type {Record<string, {keys?: string[]}>} */ (/** @type {unknown} */ (groups))
+  return /** @type {Record<GroupId, PackageInventoryGroup>} */ (Object.fromEntries(Object.keys(groupTable).map(id=>{
+    const group=groupTable[id]
+    const list=id==='character'?requiredKeys:group.keys??entries.filter(([,record])=>record.group===id).map(([key])=>key)
     const missing=list.filter(key=>!found.has(key))
-    return [id,{count:list.length,bytes:list.reduce((n,key)=>n+files[key].bytes,0),missing}]
-  }))
+    return [id,{count:list.length,bytes:list.reduce((n,key)=>n+fileTable[key].bytes,0),missing}]
+  })))
 }
 
 // Only these add-ons can be requested by their legacy asset URLs.

@@ -11,10 +11,10 @@ import {modelRoot,readModel,readPackFile,availableFiles,validate} from '../../se
 import {decodeLegAtlas} from '../../src/platform/leg-atlas.js'
 import {deflateSync} from 'fflate'
 import {models,managed,modelRoute,fileRoute,supportsPackageRoute,packageBase,packageRoutes,inventory,entries,expectedHash,matchesHash} from '../../services/package-catalog.mjs'
-import {mountPackages,missingPackageFile} from '../../src/platform/packages.js'
+import {mountPackages,missingPackageFile} from '../../src/platform/packages.ts'
 import {loadAthleticBody} from '../../src/epic/definition.js'
 import {acquireBodyDetail} from '../../src/skin/body-detail.js'
-import {parseTable} from '../../src/platform/table.js'
+import {parseTable} from '../../src/platform/table.ts'
 import {downloadVerified} from '../../services/safe-hair-assets.mjs'
 import {importPack} from '../../scripts/packages.mjs'
 import runtime from '../../services/epic-runtime.json' with {type:'json'}

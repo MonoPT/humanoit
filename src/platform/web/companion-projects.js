@@ -1,4 +1,4 @@
-import {limit,problem} from '../project-file.js'
+import {limit,problem} from '../project-file.ts'
 import {hairstyleBytes,validHairstyle} from '../hairstyles.js'
 import {companion} from './companion.js'
 

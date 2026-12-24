@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import {validAsset} from '../platform/project-file.js'
+import {validAsset} from '../platform/project-file.ts'
 
 const turn=z.literal([0,90,180,270])
 const pixel=z.int().min(0).max(899)

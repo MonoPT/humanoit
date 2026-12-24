@@ -1,7 +1,7 @@
 import {detail as headDetail,orbitSummary} from './headfit-protocol.js'
 import {z} from 'zod'
 import {commands as controls} from './controls-protocol.js'
-import {valid,validAsset} from '../platform/project-file.js'
+import {valid,validAsset} from '../platform/project-file.ts'
 
 const session={wizardId:z.uuid()}
 const revision=z.int().nonnegative()

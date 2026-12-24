@@ -4,7 +4,7 @@ import {basename,dirname,join} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {pairing} from './pairing.mjs'
 import {humanoitPaths} from '../services/humanoit-home.mjs'
-import {downloadVerified} from '../services/package-download.mjs'
+import {downloadVerified} from '../services/package-download.ts'
 import {unpackRelease} from './unpack.mjs'
 
 const production='https://humanoit.dev'

@@ -1,5 +1,5 @@
 import {Vector3} from 'three'
-import {linearPngStrips} from '../platform/linear-png.js'
+import {linearPngStrips} from '../platform/linear-png.ts'
 import {fidelitySettings} from '../portrait/fidelity-settings.js'
 import {faceRootLookup,paintRoot,fiberGroups as layers} from './fiber-roots.js'
 import {hybridRibbons} from './fiber-hybrid.js'

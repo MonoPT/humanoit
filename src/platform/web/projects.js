@@ -1,4 +1,4 @@
-import {validateGlb,validAsset,valid,validate,limit,extensions,problem,conflict} from '../project-file.js'
+import {validateGlb,validAsset,valid,validate,limit,extensions,problem,conflict} from '../project-file.ts'
 
 export async function digest(bytes){
   const hash=await crypto.subtle.digest('SHA-256',bytes)

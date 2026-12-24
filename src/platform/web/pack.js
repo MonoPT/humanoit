@@ -3,7 +3,7 @@ import tables from '../../../services/epic-tables.json' with {type:'json'}
 import sources from '../../../services/body-sources.json' with {type:'json'}
 import files from '../../../services/pack-files.json' with {type:'json'}
 import {expectedHash,matchesHash,addonPaths,entries,atlasKey,contactKey,textileKeys} from '../../../services/package-catalog.mjs'
-import {parseTable} from '../table.js'
+import {parseTable} from '../table.ts'
 import {packBodyDetail} from '../body-detail.js'
 import {digest} from './projects.js'
 

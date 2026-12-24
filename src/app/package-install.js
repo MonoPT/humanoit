@@ -6,7 +6,7 @@ import {characterPackages} from '../../services/character-catalog.mjs'
 import files from '../../services/pack-files.json' with {type:'json'}
 import {matchesHash,managed,modelRoute} from '../../services/package-catalog.mjs'
 import {localFetch,ensureCompanion} from '../platform/companion.js'
-import {packageStatus,nativePack} from '../platform/packages.js'
+import {packageStatus,nativePack} from '../platform/packages.ts'
 import {digest} from '../platform/web/projects.js'
 import {attr,h} from './ui.js'
 import {web} from '../platform/host.js'

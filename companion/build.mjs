@@ -31,7 +31,7 @@ const sources=[
   ...['macos-arm64','macos-x64','windows-x64','linux-x64','linux-arm64'].map(name=>'services/character-tools/'+name+'.txt'),
   'services/character-head/index.mjs','services/character-head/convert.py',
   ...['rig','dna'].flatMap(group=>['index.mjs','convert.py','recipe.json'].map(file=>'services/character-'+group+'/'+file)),
-  'src/math/mesh.js','src/platform/portrait-pigment.js','services/package-download.mjs','services/safe-hair-package.mjs',
+  'src/math/mesh.js','src/platform/portrait-pigment.js','services/package-download.ts','services/safe-hair-package.mjs',
   'services/content-catalog.mjs','services/accessory-catalog.json','services/content-store.mjs','services/package-catalog.mjs','services/anatomy-source.mjs','services/package-service.mjs','services/package-store.mjs','services/pack-files.json',
   'services/epic-paths.mjs','services/epic-runtime.json','services/epic-tables.json',
   'services/cloth-bake.mjs','services/speech.mjs','services/api-keys.mjs','services/gcloud.mjs','services/wizard.mjs','services/hair-studio.mjs','services/lips.mjs',
@@ -63,7 +63,7 @@ const bundledSources=new Set([...entries,'services/humanoit-home.mjs','src/platf
   'src/automation/wizard-protocol.js','src/automation/groom-protocol.js','src/automation/outfit-protocol.js',
   'src/automation/face-groom-protocol.js',
   'src/automation/tool-catalog.js','src/automation/hair-guidance.js','src/automation/design-protocol.js','src/hair-studio/design/schema.js',
-  'src/studio/preview-fields.js','src/automation/controls-protocol.js','src/automation/files-protocol.js','src/rig/bone-names.js','src/automation/fit-protocol.js','src/automation/headfit-protocol.js','src/platform/project-file.js',
+  'src/studio/preview-fields.js','src/automation/controls-protocol.js','src/automation/files-protocol.ts','src/rig/bone-names.js','src/automation/fit-protocol.js','src/automation/headfit-protocol.js','src/platform/project-file.ts',
   ...['dna','geometry','rig','archive'].map(name=>'services/character-body/'+name+'.mjs')])
 
 async function bundleMcp(stage){

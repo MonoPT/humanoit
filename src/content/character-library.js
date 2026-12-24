@@ -2,7 +2,7 @@ import {directLibrary,directFile} from '../platform/library-cache.js'
 import {contentItems,libraryItems,contentFiles} from '../../services/content-catalog.mjs'
 import files from '../../services/pack-files.json' with {type:'json'}
 import {libraryStatus,requestContentFile} from '../platform/content.js'
-import {nativePack,packageStatus} from '../platform/packages.js'
+import {nativePack,packageStatus} from '../platform/packages.ts'
 import {web} from '../platform/host.js'
 import {digest} from '../platform/web/projects.js'
 

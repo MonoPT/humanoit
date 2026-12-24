@@ -1,4 +1,4 @@
-import {linearPng} from '../platform/linear-png.js'
+import {linearPng} from '../platform/linear-png.ts'
 
 // One periodic height field drives the entire tile. Use even counts and
 // complete twill repeats so the yarn crossing order survives the wrap.

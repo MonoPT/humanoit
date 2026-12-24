@@ -1,7 +1,7 @@
 import {CommandError} from './errors.js'
 import {projectStore} from '../app/project-catalog.js'
 import {isRigged} from '../rig/modes.js'
-import {validAsset} from '../platform/project-file.js'
+import {validAsset} from '../platform/project-file.ts'
 
 export async function run(ctx,name,args,{signal,progress,guard}){
   signal.throwIfAborted()

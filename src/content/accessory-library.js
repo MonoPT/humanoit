@@ -2,7 +2,7 @@ import {contentItems,libraryItems} from '../../services/content-catalog.mjs'
 import files from '../../services/pack-files.json' with {type:'json'}
 import {matchesHash} from '../../services/package-catalog.mjs'
 import {libraryStatus,requestContentFile} from '../platform/content.js'
-import {nativePack} from '../platform/packages.js'
+import {nativePack} from '../platform/packages.ts'
 import {web} from '../platform/host.js'
 import {digest} from '../platform/web/projects.js'
 import {includedAccessories} from '../clothing/definitions.js'

@@ -6,7 +6,7 @@ import {unzlibSync} from 'fflate'
 import {runEditorCommand} from '../../src/automation/editor.js'
 import {addGarment,createWardrobe,normalizeWardrobe,packWardrobe} from '../../src/clothing/wardrobe.js'
 import {textileMaps} from '../../src/clothing/project-textile.js'
-import {linearPng} from '../../src/platform/linear-png.js'
+import {linearPng} from '../../src/platform/linear-png.ts'
 
 const hooks=registerHooks({load(url,ctx,next){
   if(url.endsWith('/epic/tables.js'))return {format:'module',shortCircuit:true,source:'export default {}'}

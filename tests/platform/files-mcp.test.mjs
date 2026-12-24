@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {commands} from '../../src/automation/files-protocol.js'
+import {commands} from '../../src/automation/files-protocol.ts'
 import {run} from '../../src/automation/files.js'
 import {CommandError} from '../../src/automation/errors.js'
 import {projectStore} from '../../src/app/project-catalog.js'

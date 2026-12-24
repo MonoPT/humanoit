@@ -22,6 +22,7 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: npm run licenses:check
+      - run: npm run typecheck
       - run: npm run packages:audit -- --source-only
       - run: npm run test:public
       - run: npm run build:web

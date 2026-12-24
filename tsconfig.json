@@ -1,0 +1,26 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "resolveJsonModule": true,
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "types": ["node"]
+  },
+  "include": [
+    "src/platform/project-file.ts",
+    "src/platform/packages.ts",
+    "src/platform/table.ts",
+    "src/platform/linear-png.ts",
+    "src/automation/files-protocol.ts",
+    "services/package-download.ts",
+    "src/math/mesh.js",
+    "services/package-catalog.mjs"
+  ]
+}

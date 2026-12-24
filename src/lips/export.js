@@ -1,5 +1,5 @@
 import {strToU8,zipSync} from 'fflate'
-import {linearPng} from '../platform/linear-png.js'
+import {linearPng} from '../platform/linear-png.ts'
 import {makeLipSurface} from '../portrait/lip-relief.js'
 import {accents} from '../portrait/accents.js'
 import {appearanceControls} from '../portrait/complexion.js'

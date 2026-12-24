@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {build} from 'esbuild'
 import {setImmediate as settled} from 'node:timers/promises'
-import {commands} from '../../src/automation/files-protocol.js'
+import {commands} from '../../src/automation/files-protocol.ts'
 
 // Exercise the real workspace, recovery transactions and MCP handler without
 // a renderer, filesystem, or any character data.

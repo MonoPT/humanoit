@@ -3,8 +3,8 @@ import {createReadStream,lstatSync} from 'node:fs'
 import {mkdir,realpath} from 'node:fs/promises'
 import {join} from 'node:path'
 import {setTimeout as delay} from 'node:timers/promises'
-import {AssetError,downloadVerified} from './package-download.mjs'
-export {downloadVerified} from './package-download.mjs'
+import {AssetError,downloadVerified} from './package-download.ts'
+export {downloadVerified} from './package-download.ts'
 
 // These URLs, byte counts and hashes are shipped with the Companion. The
 // browser supplies neither source URLs nor filenames. No models ship in the app.

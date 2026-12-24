@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import inventory from '../../services/pack-files.json' with {type:'json'}
 import {bindingKey} from '../../services/content-catalog.mjs'
 import {readMountedFile,validate} from '../../services/package-store.mjs'
-import {parseTable} from '../../src/platform/table.js'
+import {parseTable} from '../../src/platform/table.ts'
 import {loadPoseSkin} from '../../src/posing/skin.js'
 import {readFaceFitModel} from '../../src/conform/face-fit-model.js'
 import {readArray,decodeComponent} from '../../src/character/arrays.js'

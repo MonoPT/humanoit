@@ -3,7 +3,7 @@ import {join} from 'node:path'
 import {availableMountedFiles,modelRoot,readMountedModel,readMountedFile,validate} from './package-store.mjs'
 import files from './pack-files.json' with {type:'json'}
 import {managed,modelRoute,fileRoute,packageBase,packageRoutes,textileKeys} from './package-catalog.mjs'
-import {downloadVerified} from './package-download.mjs'
+import {downloadVerified} from './package-download.ts'
 import {libraryRoute,libraryStatusRoute,manifestRecord} from './content-catalog.mjs'
 import {libraryStore} from './content-store.mjs'
 import {characterBase,characterPackages,characterRoute} from './character-catalog.mjs'

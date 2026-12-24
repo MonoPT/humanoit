@@ -1,4 +1,11 @@
+// @ts-check
 // All runtime geometry uses right-handed, Y-up coordinates and faces +Z.
+/**
+ * @param {ArrayLike<number>} positions
+ * @param {ArrayLike<number>} triangles
+ * @param {Float32Array} [out]
+ * @returns {Float32Array}
+ */
 export function normals(positions, triangles, out=new Float32Array(positions.length)) {
   out.fill(0)
   for (let k=0;k<triangles.length;k+=3) {
@@ -17,6 +24,12 @@ export function normals(positions, triangles, out=new Float32Array(positions.len
   }
   return out
 }
+/**
+ * @param {ArrayLike<number>} src
+ * @param {ArrayLike<number>} map
+ * @param {Float32Array} [out]
+ * @returns {Float32Array}
+ */
 export function expand(src, map, out=new Float32Array(map.length*3)) {
   for(let i=0,j=0;i<map.length;i++,j+=3){
     const k=3*map[i]
@@ -24,6 +37,11 @@ export function expand(src, map, out=new Float32Array(map.length*3)) {
   }
   return out
 }
+/**
+ * @param {ArrayLike<number>} pos
+ * @param {0|1|2} [axis]
+ * @returns {[number, number]}
+ */
 export function extent(pos,axis=1) {
   let lo=Infinity,hi=-Infinity
   for(let i=axis;i<pos.length;i+=3) {
@@ -32,6 +50,11 @@ export function extent(pos,axis=1) {
   }
   return [lo,hi]
 }
+/**
+ * @param {number} n
+ * @param {ArrayLike<number>} triangles
+ * @returns {{offsets: Uint32Array, neighbors: Uint32Array}}
+ */
 export function topology(n,triangles){
   // Two neighbors per incident face, kept in winding order.
   const offsets=new Uint32Array(n+1)
@@ -46,6 +69,11 @@ export function topology(n,triangles){
   }
   return {offsets,neighbors}
 }
+/**
+ * @typedef {{jointIds: ArrayLike<number>, weights: ArrayLike<number>, offsets: ArrayLike<number>, baseIndex: ArrayLike<number>}} Skin4Data
+ * @param {Skin4Data} data
+ * @returns {{skinIndices: Uint16Array, skinWeights: Float32Array}}
+ */
 export function applySkin4(data) {
   const {jointIds,weights,offsets,baseIndex}=data
   const skinIndices=new Uint16Array(4*baseIndex.length),skinWeights=new Float32Array(skinIndices.length)
@@ -60,7 +88,19 @@ export function applySkin4(data) {
   }
   return {skinIndices,skinWeights}
 }
+/**
+ * @param {number} v
+ * @param {number} lo
+ * @param {number} hi
+ * @returns {number}
+ */
 export const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v))
+/**
+ * @param {number} a
+ * @param {number} b
+ * @param {number} x
+ * @returns {number}
+ */
 export function smooth(a,b,x) {
   const u=clamp((x-a)/(b-a),0,1)
   return u*u*(3-2*u)

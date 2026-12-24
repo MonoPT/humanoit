@@ -1,4 +1,4 @@
-import {linearPng} from '../../src/platform/linear-png.js'
+import {linearPng} from '../../src/platform/linear-png.ts'
 import {cutPanels} from '../../src/clothing/stretch-fit.js'
 import {normalizeWardrobe} from '../../src/clothing/wardrobe.js'
 import {bounds,restore} from './room-packet.mjs'

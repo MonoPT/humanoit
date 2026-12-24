@@ -1,14 +1,18 @@
 import {strToU8,zlibSync,Zlib} from 'fflate'
 
+export type LinearChannels = 1 | 3
+export type LinearBits = 8 | 16
+export type LinearStripFill = (pixels:Uint8Array|Uint16Array,yStart:number,yEnd:number)=>void
+
 // Write raw linear texels without a canvas color transform, alpha
 // premultiplication or a PNG profile. Accept grayscale and RGB, 8 or 16 bits per channel.
 const crcTable=Uint32Array.from({length:256},(_,i)=>{
   for(let j=0;j<8;j++)i=(i>>>1)^(i&1?0xedb88320:0)
   return i
 })
-export function linearPng(pixels,width,height,channels=1){
+export function linearPng(pixels:Uint8Array,width:number,height:number,channels:LinearChannels=1):Uint8Array{
   if(!Number.isSafeInteger(width)||width<1||!Number.isSafeInteger(height)||height<1||
-      ![1,3].includes(channels)||pixels.length!==width*height*channels)
+      (channels!==1&&channels!==3)||pixels.length!==width*height*channels)
     throw Error('Invalid linear texture.')
   const stride=width*channels,rows=new Uint8Array((stride+1)*height)
   for(let y=0;y<height;y++)rows.set(pixels.subarray(y*stride,(y+1)*stride),y*(stride+1)+1)
@@ -17,12 +21,12 @@ export function linearPng(pixels,width,height,channels=1){
 
 // Render sparse high-precision maps in horizontal strips. Only one strip
 // needs both native and PNG (network order) copies in memory at a time.
-export function linearPngStrips(size,channels,bits,fill){
-  if(!Number.isSafeInteger(size)||size<1||![1,3].includes(channels)||![8,16].includes(bits))
+export function linearPngStrips(size:number,channels:LinearChannels,bits:LinearBits,fill:LinearStripFill):Uint8Array{
+  if(!Number.isSafeInteger(size)||size<1||(channels!==1&&channels!==3)||(bits!==8&&bits!==16))
     throw Error('Invalid linear texture.')
   const lines=64,n=size*channels,stride=n*bits/8+1
   const pixels=bits===16?new Uint16Array(n*lines):new Uint8Array(n*lines)
-  const rows=new Uint8Array(stride*lines),chunks=[]
+  const rows=new Uint8Array(stride*lines),chunks:Uint8Array[]=[]
   const stream=new Zlib({level:1},part=>chunks.push(part))
   for(let y=0;y<size;y+=lines){
     const end=Math.min(size,y+lines)
@@ -45,11 +49,11 @@ export function linearPngStrips(size,channels,bits,fill){
   return png(compressed,size,size,channels,bits)
 }
 
-function png(compressed,width,height,channels,bits){
+function png(compressed:Uint8Array,width:number,height:number,channels:LinearChannels,bits:LinearBits):Uint8Array{
   const out=new Uint8Array(8+3*12+13+compressed.length),view=new DataView(out.buffer)
   out.set([137,80,78,71,13,10,26,10])
   let pos=8
-  function chunk(name,data){
+  function chunk(name:string,data:Uint8Array){
     view.setUint32(pos,data.length)
     out.set(strToU8(name),pos+4)
     out.set(data,pos+8)

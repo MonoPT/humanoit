@@ -5,7 +5,7 @@ import {parse} from 'acorn'
 import {strToU8,zipSync} from 'fflate'
 import {browserProjects} from '../../src/platform/web/projects.js'
 import {privateRoute,packResponse} from '../../src/platform/web/pack.js'
-import {parseTable} from '../../src/platform/table.js'
+import {parseTable} from '../../src/platform/table.ts'
 import runtime from '../../services/epic-runtime.json' with {type:'json'}
 
 test('the static allowlist excludes private data and credential paths',async()=>{
