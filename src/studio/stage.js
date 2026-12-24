@@ -10,7 +10,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {createFigure,isDynamicFrame} from './figure.js'
 import {studioSeat} from './seat.js'
 import {createFloor} from './floor.js'
-import {makeLight,solidBackdrop} from './rig-light.js'
+import {makeLight,moods,solidBackdrop} from './rig-light.js'
 import {keyDiskScale} from './key-disk.js'
 import {studioLook} from './fabric.js'
 import {createWire} from './wire.js'
@@ -345,6 +345,20 @@ export async function createStage(host,body,{panOnDrag=false}={}){
     reference=next
     frame()
   }
+  function paintBackdrop(look,mood=moods[look.light]??moods.nocturne){
+    const backdrop=solidBackdrop(look)
+    const deep=backdrop?new T.Color(backdrop).getHSL({}).l<.28:mood.deep>.5
+    host.parentElement.dataset.tone=deep?'dark':'light'
+    // Keep exported transparent pixels intact.
+    host.style.background=backdrop||mood.bg
+  }
+  function previewBackdrop(backdrop){
+    // A solid color drag only changes CSS. The picker ends without
+    // another draw, so keep the resolved look used by snapshots in sync.
+    appearance={...appearance,backdrop}
+    pipeline=resolvePipeline(appearance,pipelineDraft)
+    paintBackdrop(pipeline.look)
+  }
   function previewSurface(frame){
     state={...state,positions:frame.positions,normals:frame.normals,values:frame.values??state.values}
     figure.previewSurface(frame)
@@ -374,11 +388,7 @@ export async function createStage(host,body,{panOnDrag=false}={}){
     const diskScale=keyDiskScale(light.activeKey,look.keyDiameter)
     figure.surface.keyDisk.update(diskScale,light.activeKey)
     if(reference)reference.figure.surface.keyDisk.update(diskScale,light.activeKey)
-    const backdrop=solidBackdrop(look)
-    const deep=backdrop?new T.Color(backdrop).getHSL({}).l<.28:mood.deep>.5
-    host.parentElement.dataset.tone=deep?'dark':'light'
-    // As with the mood gradients, leave exported transparent pixels intact.
-    host.style.background=backdrop||mood.bg
+    paintBackdrop(look,mood)
     floor.surface.uniforms.deep.value=mood.deep
     if(reference){
       reference.floor.surface.uniforms.deep.value=mood.deep
@@ -424,7 +434,7 @@ export async function createStage(host,body,{panOnDrag=false}={}){
   return {renderer,quality,setPreview,get camera(){return camera},setProjection,setLens,setOptics,padding,orbit,scene,frame,render,update,previewSurface,onRender,onUpdate,light,floor,figure,compare,clearComparison,
     setCropDepth,get cropDepth(){return cropDepth},get cropGate(){return cropGate},
     get floors(){return reference?[floor.floor,reference.floor.floor]:[floor.floor]},
-    get pipeline(){return pipeline},previewPipeline,
+    get pipeline(){return pipeline},previewPipeline,previewBackdrop,
     get baseDistance(){return baseDistance},get model(){return state},get look(){return appearance},get reference(){return reference},
     dispose(){
       viewport?.classList.remove('camera-gate');host.style.removeProperty('--gate')
