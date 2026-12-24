@@ -1,31 +1,34 @@
 # Proposal & Implementation: Incremental Adoption of Oxlint and Vitest
 
-This branch implements a low-risk, incremental setup for **Oxlint** (fast static analysis) and **Vitest** (alongside the existing `node:test` runner) without reformatting the repository or rewriting existing tests.
+This branch implements **Oxlint** (fast static analysis) and **Vitest** (with a lightweight `node:test` compatibility shim so all 692 existing `tests/**/*.test.mjs` files run under Vitest without a 692-file rewrite), plus a new testing skill at `skills/humanoit-testing/SKILL.md`.
 
-## Measured baseline (before)
+## Measured performance (Windows, Node `v26.13.1`, npm `11.20.0`)
 
-Measured on Windows, Node `v26.13.1`, npm `11.20.0`, branch `upstream/dev` (`25bc126`):
+### `test:public` suite (66 files, 346 tests)
 
-| Check | Result | Runner duration | Wall clock (npm/shell) |
+| Runner | Pass | Fail | Skipped | Runner duration | Wall clock |
+|---|---:|---:|---:|---:|---:|
+| `node --test --test-concurrency=4` (baseline) | 327 | 5 (sandbox) | 14 | `9,536.66 ms` | `10,354 ms` |
+| `vitest run` (`isolate: true`, default) | 325 | 7 (5 sandbox + 2 `registerHooks`) | 14 | `8,930 ms` | `11,368 ms` |
+| `vitest run --no-isolate` | 324 | 8 (5 sandbox + 2 `registerHooks` + 1 leak) | 14 | **`6,630 ms`** | **`8,863 ms`** |
+
+- The 5 sandbox failures are identical across both runners (`EPERM` on `symlink`, `Could not access the Humanoit Projects folder`, and `insideCheckout` Windows path check).
+- The 2 Vitest-only failures (`tests/platform/leg-atlas.test.mjs`, `tests/platform/custom-fit-worker.test.mjs`) use `node:module`'s `registerHooks({ load })`, which Vite's module runner bypasses.
+- `--no-isolate` cuts Vitest runner time by ~**30%** vs `node --test` (`6.63s` vs `9.54s`), but causes 1 cross-file state leak (`8` vs `7` failures), so `isolate: true` remains the safe default.
+
+### Single test file & linting
+
+| Check | Result | Tool duration | Wall clock |
 |---|---|---:|---:|
-| `npm run test:public` (66 files, 346 tests, `--test-concurrency=4`) | 327 pass, 5 fail (Windows sandbox/symlink/path), 14 skipped | `9,536.66 ms` | `10,354 ms` |
-| `node --test tests/app/licenses.test.mjs` (1 file, 5 tests) | 5 pass, 0 fail | `131.08 ms` | `183 ms` |
-| Linter | Not configured | — | — |
-
-The 5 `test:public` failures in the local Windows sandbox were environment-specific (`EPERM` on `symlink`, `Could not access the Humanoit Projects folder`, and `insideCheckout` Windows path check).
-
-## Measured results (after)
-
-| Check | Result | Tool duration | Wall clock (npm/shell) |
-|---|---|---:|---:|
-| `npm run lint` (`oxlint`, 96 rules, 12 threads) | 0 errors, 336 warnings across 2,447 files (exit 0) | `128 ms` | `1,011 ms` |
-| `npm run test:vitest` (`vitest run`, `tests/vitest/pilot.spec.mjs`) | 1 file passed, 2 tests passed (6 ms tests) | `237 ms` | `1,540 ms` |
+| `node --test tests/app/licenses.test.mjs` (5 tests) | 5 pass | `131.08 ms` | `183 ms` |
+| `npm run test:vitest` pilot (`tests/vitest/pilot.spec.mjs`, 2 tests) | 2 pass (`6 ms` tests) | `237 ms` | `1,540 ms` |
+| `npm run lint` (`oxlint`, 96 rules, 12 threads) | 0 errors, 336 warnings across 2,447 files | `128 ms` | `1,011 ms` |
 | `npm run licenses:check` | Passed (`devDependencies` excluded from `Dependencies.txt`) | — | — |
-| `npm run packages:audit -- --source-only` | Passed (2,864 candidate files, no private assets) | — | — |
+| `npm run packages:audit -- --source-only` | Passed (no catalogued private assets) | — | — |
 
-### Initial Oxlint baseline audit breakdown (`categories.correctness: "error"`)
+### Initial Oxlint baseline audit (`categories.correctness: "error"`, 2,445 files, `199 ms`)
 
-Running `oxlint` across 2,445 files before downgrading pre-existing findings finished in **199 ms** (96 rules, 12 threads) with **336 diagnostics** (206 warnings, 130 errors):
+206 warnings and 130 errors across 11 rules:
 
 | Count | Default severity | Rule |
 |---:|---|---|
@@ -41,27 +44,26 @@ Running `oxlint` across 2,445 files before downgrading pre-existing findings fin
 | 1 | error | `oxc(const-comparisons)` |
 | 1 | error | `unicorn(no-useless-length-check)` |
 
-To keep `npm run lint` green without touching unrelated `src/` files in this PR, the 10 pre-existing error rules above are temporarily set to `"warn"` in `.oxlintrc.json`. All other correctness rules remain `"error"` — for example, Oxlint immediately caught `eslint(no-constant-binary-expression)` in the new pilot test while it was being written (`12 ms` on 1 file).
+Those 11 rules are temporarily set to `"warn"` in `.oxlintrc.json` so `npm run lint` exits 0 without touching unrelated `src/` files. All other correctness rules remain `"error"`.
 
 ## What changed
 
-- **`package.json` / `package-lock.json`:** Added `oxlint` (`^1.99.0`) and `vitest` (`^5.1.2`) as `devDependencies` (21 packages added, 0 vulnerabilities) and added scripts:
-  - `lint`: `oxlint`
-  - `lint:fix`: `oxlint --fix`
-  - `test:vitest`: `vitest run`
-  - `test:watch`: `vitest`
-- **`.oxlintrc.json`:** Configured browser/es2022/node env, ignores `dist/**`, `output/**`, `node_modules/**`, enables `categories.correctness: "error"`, and sets the 11 baseline rules with pre-existing hits to `"warn"`.
-- **`vitest.config.js`:** Standalone config mirroring `@/editor`, `@/lib`, and `esbuild: { jsx: 'automatic' }` without executing `vite.config.js`'s async dev-server plugins, `--port` parsing, or `HUMANOIT_HOME` lookups. Scoped to `tests/vitest/**/*.spec.{js,mjs,ts,tsx}` so it does not collide with `node --test` (`tests/**/*.test.mjs`).
-- **`tests/vitest/pilot.spec.mjs`:** Small pilot suite verifying `@/lib/utils` (`.ts` + Vite alias resolution) and `sameNotice` from `scripts/licenses.mjs`.
+- **`.oxlintrc.json`:** Correctness-first Oxlint config (browser/es2022/node, ignores `dist/**`, `output/**`, `node_modules/**`).
+- **`vitest.config.js`:** Standalone config mirroring `@/editor`, `@/lib`, `esbuild: { jsx: 'automatic' }`, and aliasing `node:test` → `tests/vitest/node-test-shim.mjs` so existing `tests/**/*.test.mjs` run without a 692-file rewrite.
+- **`tests/vitest/node-test-shim.mjs`:** Minimal `node:test` compatibility adapter (`test`, `before`, `after`, `t.after`, `t.skip`, `t.diagnostic`, `t.test`, `t.mock.method` with Node's `.mock.{ callCount, calls, mockImplementation, resetCalls, restore }`, and `t.mock.timers`).
+- **`tests/vitest/pilot.spec.mjs`:** Pilot test covering `@/lib/utils` (`.ts` + Vite alias) and `sameNotice` from `scripts/licenses.mjs`.
+- **`skills/humanoit-testing/SKILL.md`:** New testing skill covering Vitest, Oxlint, writing `*.spec.mjs` tests, performance/isolation notes, and pre-PR checks (no testing skill existed in `skills/` previously).
+- **`package.json` / `package-lock.json`:** Added `oxlint` (`^1.99.0`), `vitest` (`^5.1.2`), and scripts `lint`, `lint:fix`, `test:vitest`, `test:watch`.
 - **`.github/workflows/ci.yml`:** Added `npm run lint` and `npm run test:vitest` before `npm run test:public`.
 
-## Tradeoffs: `node --test` vs Vitest
+## Existing `node:test` suite analysis (692 files)
 
-- **`node --test` stays the runner for all 692 existing `*.test.mjs` files.** It has zero dependencies, lower per-file wall-clock overhead (`183 ms` vs `1,540 ms` cold Vitest CLI on a single small file), and already runs `test:public` in ~`9.5 s` with `--test-concurrency=4`.
-- **Vitest coexists for tests that benefit from Vite:** `@/editor` / `@/lib` alias resolution, `.ts`/`.tsx` JSX transforms without custom Node loaders, watch mode, mocking, and coverage.
+- `692 / 692` import `node:test` and `node:assert`
+- `541` default import (`import test from 'node:test'`), `149` named imports (`{test}`, `{test,before,after}`, `{test,after}`), `2` mixed (`import test,{before,after}` / `import test,{after}`)
+- `176` use `t.after`, `38` use `t.mock` (`method` and `timers` only), `23` use `{skip: ...}`, `7` use `t.diagnostic`, `3` use `t.test`, `3` use `t.skip`, `0` use `describe`
 
 ## Follow-up steps
 
-1. Fix the high-signal baseline warnings first (`getter-return` ×4, `oxc/const-comparisons` ×1, `no-sparse-arrays` ×5) and promote those rules back to `"error"`.
-2. Decide whether to promote/remove the remaining style-adjacent rules (`unicorn/no-new-array`, `unicorn/no-useless-spread`, `no-unused-vars`).
-3. Add Vitest tests only where Vite aliases, JSX, or mocking add clear value — avoid a big-bang rewrite of `tests/**/*.test.mjs`.
+1. Fix the 2 `registerHooks`-dependent tests (`leg-atlas.test.mjs`, `custom-fit-worker.test.mjs`) to use Vitest mocking / `vi.stubEnv` if full Vitest replacement of `test:public` is desired.
+2. Fix the high-signal Oxlint warnings (`getter-return` ×4, `oxc/const-comparisons` ×1, `no-sparse-arrays` ×5) and promote those rules back to `"error"`.
+3. Gradually convert individual `tests/**/*.test.mjs` files to direct `vitest` imports (`describe`, `it`, `expect`, `vi`) rather than expanding the shim.
