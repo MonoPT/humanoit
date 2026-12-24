@@ -7,7 +7,7 @@ import {smooth,clamp,normals} from '../math/mesh.js'
 import {bindHeel} from './lower-leg-heel.js'
 import {calfStiffness,calfTransmission,legValue as value,lowerLegControls} from './foot-response.js'
 import {paths,profile,surfaceModes,calfShape,calfLayout} from './lower-leg-contours.js'
-import {calfSolid} from '../dynamics/calf-solid.js'
+import {calfReplay} from '../dynamics/calf-solid.js'
 import {calfStep,loadedCalf} from './lower-leg-motion.js'
 import {bindCalfLoad,bindStance} from '../dynamics/calf-load.js'
 import {calfFibres} from './calf-fibres.js'
@@ -283,7 +283,7 @@ function bindLeg(body,rest,index){
   const transmission=calfTransmission(rest,index)
   const padding=rest.calfPadding?.[index]??0
   let field
-  function skinLift(frame,digits,indices,values){
+  function skinLift(frame,digits,indices,values,defer){
     const gain=.01*value(digits,sides[index],'calfResponse')*transmission
     const state=frame.calfMotion?.[index]
     values.fill(0)
@@ -294,7 +294,11 @@ function bindLeg(body,rest,index){
     if(drive.solid0!=null&&field===undefined){
       const live=cache.get(rest.positions)?.legs[index]
       if(live?.points===points)field=live.volumeField
-      if(field===undefined)field=calfSolid({basis,points,section,layout,padding},{surfaceOnly:true})??null
+      if(field===undefined){
+        const input={basis,points,section,layout,padding}
+        if(defer?.(input,result=>{field??=result}))return {pending:true}
+        field=calfReplay(input).finish()
+      }
     }
     const solid=drive.solid0!=null&&field
     // The solid replaces sway and the broad fibre bulge. Use the recorded

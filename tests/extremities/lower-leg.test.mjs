@@ -1,3 +1,6 @@
+import {replayFit} from '../../src/app/calf-replay.js'
+import {buildCage} from '../../src/dynamics/calf-cage.js'
+import {projectCalf} from '../../src/dynamics/calf-projection.js'
 import {calfSolid} from '../../src/dynamics/calf-solid.js'
 import {tissueActivity} from '../../src/dynamics/tissue-activity.js'
 import {calfVolume} from '../../src/dynamics/calf-volume.js'
@@ -610,6 +613,45 @@ test('Skin response projects recorded calf volume even on a cold or superseded f
     assert.equal(leg.skinLift(replay,digits,map,values).peak,peak)
   }
   assert.deepEqual(replay,prior)
+})
+
+test('a deferred calf fit ignores a late binding and falls back on a worker error',t=>{
+  const original=globalThis.Worker,jobs=[]
+  t.after(()=>{if(original)globalThis.Worker=original;else delete globalThis.Worker})
+  globalThis.Worker=class extends EventTarget{
+    postMessage(data){this.input=structuredClone(data);jobs.push(this)}
+    terminate(){this.closed=true}
+  }
+  const {body,rest,frame}=fixture()
+  const digits={left:{calfResponse:75}}
+  frame.calfMotion=applyLowerLeg(body,rest,frame,digits,[1,0],null,{time:0,settings:{calfVolume:true}})
+  const map=Int32Array.from({length:body.anchor.length/3},(_,i)=>i)
+  const cold=()=>lowerLeg(body,structuredClone(rest),0)
+  function read(leg,start){
+    const values=new Float32Array(map.length)
+    const stats=leg.skinLift(frame,digits,map,values,start)
+    return stats.pending?null:values
+  }
+  const expected=read(cold()),leg=cold()
+  let paints=0
+  const fit=replayFit(()=>paints++)
+  assert.equal(read(cold(),fit.start),null)
+  fit.cancel()
+  assert.equal(read(leg,fit.start),null)
+  assert.equal(read(leg,fit.start),null)
+  assert.equal(jobs.length,2)
+  jobs[0].onmessage({data:null})
+  assert.equal(paints,0)
+  jobs[1].onmessage({data:projectCalf(buildCage(jobs[1].input),true)})
+  assert.deepEqual(read(leg,fit.start),expected)
+  const fallback=cold()
+  assert.equal(read(fallback,fit.start),null)
+  jobs[2].dispatchEvent(new Event('messageerror'))
+  assert.deepEqual(read(fallback,fit.start),expected)
+  assert.equal(paints,2)
+  assert.ok(jobs.every(job=>job.closed))
+  globalThis.Worker=class{constructor(){throw Error('blocked')}}
+  assert.deepEqual(read(cold(),fit.start),expected)
 })
 
 function crossings({positions,indices}){

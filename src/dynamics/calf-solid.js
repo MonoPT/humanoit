@@ -1,4 +1,4 @@
-import {calfCage} from './calf-cage.js'
+import {sampleCage,buildCage,cageGrid} from './calf-cage.js'
 import {projectCalf} from './calf-projection.js'
 import {corrector} from './calf-corrector.js'
 import {calfMaterial} from './calf-material.js'
@@ -11,19 +11,37 @@ const dot=(a,b)=>{
   return sum
 }
 
-// One reduced 3D solve for contraction, apparent weight, pressure and
-// slip. The fitter owns immutable operators and scratch, NOT history.
-// Units m, kg, N, s; stress readouts use kPa.
-export function calfSolid(leg,{sides=14,rows=12,surfaceOnly=false}={}){
-  const cage=calfCage(leg,leg.padding??0,sides,rows,true)
-  const fit=projectCalf(cage,surfaceOnly)
+function movingShape(leg,{sides=14,rows=12}={}){
+  return sampleCage(leg,leg.padding??0,sides,rows,true)
+}
+
+function surface(leg,cage,fit){
   if(!fit)return
   const skin=calfSurface(leg,cage,fit)
   if(!skin)return
   const keys=fit.modes.map((_,i)=>'solid'+i)
   const read=drive=>Float64Array.from(keys,k=>drive?.[k]??0)
   const displace=drive=>skin.displace(read(drive),1)
-  if(surfaceOnly)return {displace}
+  return {skin,keys,read,displace}
+}
+
+// Cached drives already encode the displacement. Fit just the basis,
+// optionally off the UI thread; never integrate another frame.
+export function calfReplay(leg){
+  const shape=movingShape(leg)
+  const finish=(fit=projectCalf(buildCage(shape),true))=>surface(leg,cageGrid(shape),fit)??null
+  return {shape,finish}
+}
+
+// One reduced 3D solve for contraction, apparent weight, pressure and
+// slip. The fitter owns immutable operators and scratch, NOT history.
+// Units m, kg, N, s; stress readouts use kPa.
+export function calfSolid(leg,options){
+  const cage=buildCage(movingShape(leg,options))
+  const fit=projectCalf(cage)
+  const projection=surface(leg,cage,fit)
+  if(!projection)return
+  const {skin,keys,read,displace}=projection
   const {M,B,loads,passive,n}=fit
   const material=calfMaterial(cage,fit)
   const nonlinear=corrector(cage,fit,material)

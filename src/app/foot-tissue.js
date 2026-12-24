@@ -15,6 +15,7 @@ const percent=x=>fmt(x*100,0)+'%'
 const mm=x=>fmt(x,1)+' mm'
 
 function legend(mode,stats,leg){
+  if(stats?.pending)return 'Preparing skin response…'
   if(mode==='lift')return stats.gain?'Radial displacement · 0 to 4+ mm · peak '+mm(stats.peak):
     'Turn up Muscle response on this leg to see the skin displacement'
   if(mode==='contact')return 'Calf · depth change vs rest · 0 to '+tissueShiftMm+'+ mm · gray: not modeled'
@@ -224,7 +225,7 @@ export function openFootTissue(ctx,leg=false){
       else source.replaceChildren(leg?'Fitted atlas · relative drive, not measured force · ':'Estimated anatomy for animation · ',
         credit,' · © The Database Center for Life Science · CC BY 4.0')
       for(const b of layerButtons.children)b.hidden=!model.parts.some(p=>p.kind===b.dataset.kind)
-      scene??=footTissueScene(viewport,body,state,pick)
+      scene??=footTissueScene(viewport,body,state,pick,refresh)
       scene.set(model,refit)
       if(selected){
         state.selected=model.parts.find(p=>p.label===selected)
