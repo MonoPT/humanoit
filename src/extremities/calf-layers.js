@@ -99,6 +99,8 @@ function relaxer(faces,n,ref,id,cell){
       for(let i=0,j=0;i<p.length;i+=3,j++){
         let x=0,y=0,z=0,s=0,t=0,u=0
         for(let k=offsets[j];k<offsets[j+1];k++){
+          // Pinned vertex: its own ring sum has zero weight.
+          if(rate[j]===0)break
           const a=indices[k]
           x+=q[a];y+=q[a+1];z+=q[a+2]
           s+=r[a];t+=r[a+1];u+=r[a+2]
