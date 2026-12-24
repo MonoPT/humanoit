@@ -40,9 +40,13 @@ function pivots(leg,rest,bindings){
 // A continuous polar field on the actual posed skin. Interpolate angular
 // samples across the seam and adjacent sections along the tibia.
 function distance(rows,t,x,z){
+  return sampleCover(rows,t,Math.atan2(z,x))
+}
+
+function sampleCover(rows,t,angle){
   const y=clamp(100*t,0,98),j=Math.min(97,Math.floor(y))
   const a=rows[j].cover,b=rows[j+1].cover,n=a.length
-  const u=(Math.atan2(z,x)/tau+1)*n,k=Math.floor(u),i=k%n,l=(k+1)%n
+  const u=(angle/tau+1)*n,k=Math.floor(u),i=k<n?k:k-n,l=i===n-1?0:i+1
   const d=mix(mix(a[i],a[l],u-k),mix(b[i],b[l],u-k),y-j)
   return Number.isFinite(d)?d:0
 }
@@ -88,11 +92,16 @@ export function bindLegAtlas(body,side,rest,atlas){
     const cord=achillesSurface(bindings,!!index,basis,map,cover.faces)
     if(cord)install('achilles',cord)
   }
+  // Key the rest terms by their sample buffer. Refitting a muscle
+  // replaces that buffer; posed skin coverage still changes every frame.
+  const polar=new WeakMap()
   const buffer=new Vector3(),tmp=new Vector3()
   for(const link of bindings){
     const {bind,part,local,bone}=link
     if(bone)continue
     const data=link.samples=new Float32Array(bind.length/3*7)
+    const fixed=new Float64Array(bind.length)
+    polar.set(data,fixed)
     const top=['medial','lateral','plantaris','popliteus'].includes(part.id)
     for(let i=0,j=0;i<bind.length;i+=3,j+=7){
       const t=local[i+1]/basis.length,[cx,cz]=section(t)
@@ -100,6 +109,10 @@ export function bindLegAtlas(body,side,rest,atlas){
       const skin=distance(rows,t,x,z)
       data[j]=t;data[j+1]=x/r;data[j+2]=z/r;data[j+3]=r
       data[j+4]=skin
+      // Use the rounded sample coordinates, as in the live path.
+      fixed[i]=Math.atan2(data[j+2],data[j+1])
+      fixed[i+1]=smooth(.04,.21,data[j])*smooth(.98,.855,data[j])
+      fixed[i+2]=data[j+4]>.002?clamp(data[j+3]/data[j+4],0,1):0
       data[j+5]=smooth(.14,-.055,t)
       data[j+6]=top?smooth(.845,1.036,t):0
     }
@@ -152,6 +165,7 @@ export function bindLegAtlas(body,side,rest,atlas){
     field(skinPoints,space)
     for(const {part,bind,bone,samples,follow} of ordered){
       const {positions:p,key}=part,rig=bone?motion.ids.get(bone):calf
+      const fixed=polar.get(samples)
       const activity=part.activation=muscleDrive(drive,key,part.layer)
       if(part.id==='achilles')part.support=support
       if(key==='gastro'&&part.layer)part.excursion=1000*delta[part.layer]
@@ -164,9 +178,9 @@ export function bindLegAtlas(body,side,rest,atlas){
           if(distal>0)buffer.lerp(tmp.fromArray(bind,i).applyQuaternion(foot.q).add(foot.shift),distal)
           if(proximal>0)buffer.lerp(tmp.fromArray(bind,i).applyQuaternion(thigh.q).add(thigh.shift),proximal)
           if(t>.04&&t<.98&&neutral>.002){
-            const skin=distance(rows,t,a,b)
-            const ramp=smooth(.04,.21,t)*smooth(.98,.855,t)
-            const outer=clamp(r/neutral,0,1)
+            const skin=sampleCover(rows,t,fixed[i])
+            const ramp=fixed[i+1]
+            const outer=fixed[i+2]
             const follow=(skin-neutral)*outer*outer
             const bulge=activity*r*.054*outer
             const dr=ramp*(follow+bulge)
