@@ -83,7 +83,7 @@ export function createDynamics(body,model){
     const heel=at(model.restJoints,l.c),axis=at(model.restJoints,l.ball).sub(heel).normalize()
     l.heel=l.points.filter(i=>v.fromArray(model.restPositions,i*3).sub(heel).dot(axis)<.05)
   }
-  let history,unloaded,palms,audit
+  let history,palms,audit
   function reset(){history=null;solvePressure.reset()}
   // Outside the dynamics lab, only apply the worn garment's contact.
   // Editing a cuff must not run leg IK, move the character or change rig data.
@@ -125,18 +125,19 @@ export function createDynamics(body,model){
       frame.dynamics={loads:source.footLoads,pressure,bands,probe,touch:{count:0},feet,shift:vec()}
       return frame
     }
-    // Only the manually posed model has a preloaded sole. Reuse its
-    // uncompressed samples so a Dynamics weight edit replaces that load.
-    if(pads&&source.positions===model.positions&&source.plantarRest){
-      const positions=unloaded??=new Float32Array(source.positions.length)
-      positions.set(source.positions)
+    // Face playback replaces the skin buffer, not the posed skeleton.
+    // Restore the manual sole before applying the new load in either case.
+    if(pads&&source.joints===model.joints&&source.plantarRest){
+      // Use the same scratch as leg IK. Every vertex is read before
+      // writing its own result, so no extra full-size buffer is needed.
+      p.set(source.positions)
       for(const {indices,samples} of source.plantarRest){
-        let n=0
-        for(const k of indices){
-          positions[k]=samples[n++];positions[k+1]=samples[n++];positions[k+2]=samples[n++]
+        for(let i=0,n=0;i<indices.length;i++){
+          const k=indices[i]
+          p[k]=samples[n++];p[k+1]=samples[n++];p[k+2]=samples[n++]
         }
       }
-      source={...source,positions}
+      source={...source,positions:p}
     }
     if(relax)source=relax(source)
     const frame={...source,...out,localTRS:null,skinMatrices:null}

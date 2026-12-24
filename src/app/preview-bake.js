@@ -8,7 +8,7 @@ import {garmentBackend,garmentDevice,garmentKey,rememberBackend,pulloverOptimize
   rememberOptimizer,solvedOptimizer} from '../clothing/cloth-host.js'
 import {usesPulloverGrid} from '../clothing/definitions.js'
 import {attachCompanionWorker} from '../platform/companion.js'
-import {previewInput,previewOutfit} from '../motion/preview-input.js'
+import {previewInput,previewOutfit,setPreviewTake} from '../motion/preview-input.js'
 import {motionSettings} from '../motion/preview-rest-settings.js'
 import {previewBodyKey,previewHairKey,loadLockClipChannels} from '../motion/preview-store.js'
 import {routines} from '../motion/routines.js'
@@ -201,7 +201,7 @@ export function previewBake(ctx,swap,failed,live=liveRoutine){
             if(take){
               input.state.dynamics=settings
               input.state.controls=controls
-              input.take=captureTake(ctx,take.clip,take)
+              setPreviewTake(input,ctx.model,captureTake(ctx,take.clip,take))
             }
             else input.state.sittingBodyOnly=bodyOnly
           }

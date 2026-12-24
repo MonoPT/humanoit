@@ -66,7 +66,7 @@ export function animateIdentity(body,model,s,clip,{bodyTrack=true,faceTrack=true
       physics?.apply(result,time,seek)
       // Optional, normalised contact cues, one per foot, separate from
       // support. Do not retain a cue on a reused poser buffer.
-      current={...model,...result,seated:!!seated,planted:clip.planted,rightToe:clip.rightToe,rest,restPositions:rest.positions,head:rest.head}
+      current={...model,...result,footPressure:result.footPressure,seated:!!seated,planted:clip.planted,rightToe:clip.rightToe,rest,restPositions:rest.positions,head:rest.head}
       if(keys.footImpacts)current.footImpacts=keys.footImpacts
       // Face playback can replace the head buffers every sample. The lower
       // leg fit belongs to the identity, not the current expression.

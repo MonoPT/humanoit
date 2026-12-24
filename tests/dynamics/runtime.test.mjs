@@ -28,6 +28,26 @@ test('both feet carry load, toe joints move, authored geometry is preserved',()=
   assert.equal(profile({weight:900}).weight,300)
 })
 
+test('a changed face buffer does not apply sole compression twice',()=>{
+  const s=project('asian')
+  s.digits={left:{padResponse:100,padCompression:80,ankleFlex:-22,archFlex:12},right:{}}
+  const m=calculate(body,s)
+  assert.ok(m.plantarRest?.length)
+  const before=m.positions.slice(),raw=before.slice()
+  for(const {indices,samples} of m.plantarRest){
+    indices.forEach((k,i)=>raw.set(samples.subarray(i*3,i*3+3),k))
+  }
+  const once=createDynamics(body,m).step({...m,positions:raw,plantarRest:undefined},{})
+  const sim=createDynamics(body,m)
+  for(const positions of [m.positions,m.positions.slice()]){
+    sim.reset()
+    const frame=sim.step({...m,positions},{})
+    assert.equal(maxDiff(once.positions,frame.positions),0)
+    assert.equal(maxDiff(once.normals,frame.normals),0)
+    assert.deepEqual(positions,before)
+  }
+})
+
 test('flight, manual support and time-local load keys',()=>{
   const sim=createDynamics(body,model)
   const lift=a=>a.map((x,i)=>i%3===1?x+.1:x)
