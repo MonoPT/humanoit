@@ -217,6 +217,7 @@ export function footTissueScene(viewport,body,state,pick){
     tissues?.dispose()
     pivots.dispose()
     renderer.dispose()
+    renderer.forceContextLoss()
     canvas.remove()
   }
   return {set,update,paint,focus,clear,dispose}
