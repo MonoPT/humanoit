@@ -65,6 +65,14 @@ For a photo likeness, follow **Reconstruct a reference hairstyle** in `humanoit:
 
 Read `humanoit://hair`. To curl existing or explicit locks use `humanoit_list_hairstyles` then `humanoit_curl_hair` with current.revision as expected. Each call adds an edit. Compare the part, fringe, ear routes and separate ends in all approved views. With project access, propose a parametric cut using `humanoit_design_hair`. Inspect group names and signed edge errors. A low mean can hide a crease. Trace the outside and the face opening from temple through cheek to jaw on both settled sides. Checkpoint before applying the returned token with `humanoit_apply_hair_design`. Use its revision for `humanoit_fit_hair_groups`. Confirm the settled shape, collar contact and color with captures. Parametric cuts carry no research-only terms. SAFE-Hair portrait fits keep theirs. Avoid a new solve for local corrections.
 
+## Make a crowd from one base
+
+With control and capture enabled, open an unrigged built-in character without imported identities or body blend layers. Pause playback and call `humanoit_vary {"seed":17,"strength":0.6,"keep":["body.0"],"ranges":{"body.28":[0.8,2]}}`. Inspect the full body and face in the returned PNG. This preview uses the native face and a neutral fitting outfit. It leaves the live project untouched.
+
+- Start each figure from the same base. Reuse the same unsigned 32-bit seed and options for the same proposal values. Change the seed for another person. Strength is above 0 through 1, default 0.65. Set `scope` to `body`, `face` or `both` (default).
+- Use `humanoit_list_controls` to find `body.` and `face.` IDs and bounds. Each range sets a minimum and maximum in slider units. Existing body pins stay fixed unless explicitly ranged. When varying the body, `keep` pins unpinned measurements to their current targets. The response lists these pins as `anchors`. Check the actual fit with `humanoit_measurements` after applying.
+- To accept the latest proposal, call `humanoit_apply_variation {"proposal":"<returned UUID>"}`. This makes one undoable edit. If the character changed, request a new preview. Record the seed, options, changes and anchors with each figure.
+
 ## Matching a reference
 
 Start with the [Humanoit fitting workflow](https://github.com/azakhary/humanoit/blob/dev/skills/humanoit-fitting/SKILL.md). It links to the guides for anime, full bodies, faces, hands, feet, smoothing and Tripo scans. Use the controls available in the paired editor. Local scripts require a separate development checkout and permission to work there.

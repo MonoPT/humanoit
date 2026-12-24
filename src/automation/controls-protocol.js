@@ -153,3 +153,24 @@ export const commands={
     readOnly:true
   }
 }
+
+const variationId=z.string().max(80).regex(/^(body\.\d+|face\.[A-Za-z0-9_]+)$/)
+const seed=z.int().min(0).max(0xffffffff)
+const proposed=z.array(change.extend({expected:z.number()})).max(128)
+export const variations={
+  humanoit_vary:{
+    description:'Preview a reproducible body and face variation of an editable Creator character. Returns a body and head PNG, changes and any new pins for kept measurements. Existing body pins stay fixed unless ranged. Use body.* and face.* IDs and limits from humanoit_list_controls. No project edits. Requires control and capture.',
+    inputSchema:z.strictObject({
+      seed,strength:z.number().positive().max(1).default(.65),scope:z.enum(['both','body','face']).default('both'),
+      keep:z.array(variationId).max(128).default([]),
+      ranges:z.record(variationId,z.tuple([z.number(),z.number()])).default({})
+    }),
+    outputSchema:z.strictObject({proposal:z.uuidv4(),seed,changes:proposed,anchors:proposed,
+      image:z.strictObject({mimeType:z.literal('image/png'),data:z.string().max(24*1024*1024)})}),readOnly:true
+  },
+  humanoit_apply_variation:{
+    description:'Apply the latest humanoit_vary proposal and its measurement pins in one undoable edit. Single use, on the unchanged character only. Requires control.',
+    inputSchema:z.strictObject({proposal:z.uuidv4()}),
+    outputSchema:z.strictObject({applied:z.array(change).max(128)})
+  }
+}

@@ -361,7 +361,7 @@ function lookup(catalog,id){
   if(!entry)throw new CommandError('Unknown slider. List the current controls first.')
   return entry
 }
-export function setControls(ctx,changes){
+export function setControls(ctx,changes,{resetFit=false}={}){
   const catalog=controlCatalog(ctx,changes),seen=new Set(),writers=[]
   for(const {id,value,expected} of changes){
     const {info,write}=lookup(catalog,id)
@@ -380,7 +380,7 @@ export function setControls(ctx,changes){
     writers.push(()=>write(value))
   }
   const state=ctx.s
-  const resetFit=changes.some(({id})=>id.startsWith('identity.'))
+  resetFit||=changes.some(({id})=>id.startsWith('identity.'))
   const measure=resetFit||changes.some(({id})=>id.startsWith('body.'))
   ctx.edit(()=>{for(const write of writers)write()},'commit',{panel:true,measure,resetFit})
   // The editor restores a fresh state object on failed or rig-locked edits.
