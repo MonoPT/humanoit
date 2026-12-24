@@ -1,7 +1,7 @@
 // A material frame shared by the surface response and the optional inspector.
 // t = 0 at the ankle, 1 at the knee. x points out of the body, z towards the
 // toes. Do not use world height to locate the calf on a posed character.
-import {applyCalfVolume} from '../dynamics/moving-calf.js'
+import {applyCalfVolume,volumeField} from '../dynamics/moving-calf.js'
 import {Quaternion,Vector3} from 'three'
 import {smooth,clamp,normals} from '../math/mesh.js'
 import {bindHeel} from './lower-leg-heel.js'
@@ -25,7 +25,7 @@ export function movingCalfMask(body,rest,digits){
   for(const [i,side] of sides.entries()){
     const gain=.01*value(digits,side,'calfResponse')
     const leg=gain&&lowerLeg(body,rest,i)
-    if(!leg)continue
+    if(!leg||!volumeField(leg,rest.calfPadding?.[i]))continue
     mask??=new Float32Array(body.anchor.length/3)
     for(const {k,fade} of leg.points)mask[k/3]=gain*leg.transmission*fade
   }
@@ -433,8 +433,11 @@ export function applyLowerLeg(body,rest,frame,digits,loads,pressure,motion){
       states??=[]
       states[i]=state
     }
-    // The moving field already includes acceleration in all three axes.
-    const moving=state&&(motion.settings?.calfVolume||state.drive.solid0!=null)
+    // Suppress ordinary sway only when a fitted volume will replace it.
+    // Replay and IK undo must follow the recorded drive, not the checkbox.
+    const recorded=motion?.undo||motion?.replay&&motion.previous?.[i]
+    const moving=state&&(recorded?state.drive.solid0!=null:motion.settings?.calfVolume)&&
+      volumeField(leg,rest.calfPadding?.[i])
     const drive=moving?{...state.drive,out:0,front:0}:state?.drive??sample.drive
     const travel=response*(state?.glide??0),volume=response*(state?.fullness??0)
     if(response)leg.fibres.push(drive,state?.glide??0)
@@ -449,8 +452,7 @@ export function applyLowerLeg(body,rest,frame,digits,loads,pressure,motion){
     }
     // Resolve the same material state on playback, replay and IK undo.
     if(response&&moving){
-      applyCalfVolume(leg,state,sample.space,p,motion,i,response,
-        rest.calfPadding?.[i]??0,calfStiffness(digits,side))
+      applyCalfVolume(leg,state,sample.space,p,motion,i,response,calfStiffness(digits,side))
     }
   }
   return states

@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BufferAttribute,BufferGeometry,Matrix4,Quaternion,Vector3,Vector4} from 'three'
 import {MeshBVH} from 'three-mesh-bvh'
-import {applyLowerLeg,beforeLegIK,finishKnees,lowerLeg,lowerLegDrive,motionLegInputs,shapeCalves} from '../../src/extremities/lower-leg.js'
+import {applyLowerLeg,beforeLegIK,finishKnees,lowerLeg,lowerLegDrive,motionLegInputs,movingCalfMask,shapeCalves} from '../../src/extremities/lower-leg.js'
 import {createLowerLegAnatomy} from '../../src/extremities/lower-leg-anatomy.js'
 import {updateCalfRelief} from '../../src/extremities/calf-relief.js'
 import {encodePreview} from '../../src/motion/preview-encode.js'
@@ -848,4 +848,25 @@ test('active volume replays on the selected leg, releases, and is removed once b
   assert.deepEqual(replay.positions,loaded.positions)
   assert.deepEqual(make(-.001,.04,loaded.calfMotion).positions,quiet.positions)
   assert.equal(make(0,0,null,{settings:{}}).calfMotion[1].volume,undefined)
+})
+
+test('an unavailable calf solid keeps radial sway on replay and on the way into IK',()=>{
+  const {body,rest,frame}=fixture(),digits={right:{calfResponse:100}}
+  const leg=lowerLeg(body,rest,1)
+  const saved=applyLowerLeg(body,rest,structuredClone(frame),digits,[1,1],null,{time:0,settings:{}})[1]
+  Object.assign(saved.drive,{out:.003,front:-.002})
+  const pose=calfVolume=>{
+    const f=structuredClone(frame)
+    f.footLoads=[1,1]
+    f.calfMotion=applyLowerLeg(body,rest,f,digits,f.footLoads,null,
+      {time:0,previous:[,saved],replay:true,settings:{calfVolume}})
+    return f
+  }
+  const plain=pose(false)
+  leg.volumeField=null
+  assert.equal(movingCalfMask(body,rest,digits),undefined)
+  const replay=pose(true)
+  assert.ok(replay.positions.every((v,i)=>v===plain.positions[i]))
+  const input=beforeLegIK(body,rest,replay,digits,new Float32Array(frame.positions.length))
+  assert.ok(input.every((v,i)=>Math.abs(v-frame.positions[i])<2e-7))
 })
