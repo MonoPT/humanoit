@@ -1,6 +1,7 @@
 import {Quaternion,Vector3} from 'three'
 import {clamp,smooth} from '../math/mesh.js'
 import {lowerLeg} from './lower-leg.js'
+import {kneeArc,patellaTravel} from './knee-surface.js'
 import {coverField} from './lower-leg-anatomy.js'
 import {insertionSteps} from './lower-leg-contours.js'
 import {heelInsertion,legCover} from './leg-cover.js'
@@ -22,7 +23,7 @@ function pivots(leg,rest,bindings){
     const inv=new Quaternion().fromArray(rest.rotations,4*index).invert()
     const q=new Quaternion(),shift=new Vector3()
     ids.set(key,{q,shift,update(frame){
-      if(key==='patella')q.slerpQuaternions(ids.get('calf').q,ids.get('thigh').q,.48)
+      if(key==='patella')q.slerpQuaternions(ids.get('calf').q,ids.get('thigh').q,patellaTravel)
       else q.fromArray(frame.rotations,4*index).multiply(inv)
       shift.copy(anchor).applyQuaternion(q).negate()
       shift.x+=frame.joints[3*pivot]
@@ -138,8 +139,7 @@ export function bindLegAtlas(body,side,rest,atlas){
     motion.update(frame)
     // Roll around the distal femoral condyles rather than a zero-radius hinge.
     const angle=clamp(space.flexion-basis.flexion,0,Math.PI)
-    const deep=smooth(1.78,2.61,angle)
-    const radius=(.058-.023*deep)*basis.length
+    const {deep,radius,rise,outward}=kneeArc(angle,basis.length)
     const turn=tmp.copy(basis.up).applyQuaternion(thigh.q)
     const roll=radius*Math.sin(angle*.5)
     // Include a small glide across the plateau as the knee unlocks.
@@ -147,8 +147,7 @@ export function bindLegAtlas(body,side,rest,atlas){
     const glide=.09*radius*Math.sin(angle)*smooth(1.4,.45,angle)
     thigh.shift.addScaledVector(up,radius+glide).addScaledVector(turn,-radius)
       .addScaledVector(front,-roll*1.88).addScaledVector(out,.011*basis.length*deep)
-    motion.ids.get('patella').shift.addScaledVector(up,radius*(1-Math.cos(angle))*.29)
-      .addScaledVector(out,.013*basis.length*deep)
+    motion.ids.get('patella').shift.addScaledVector(up,rise).addScaledVector(out,outward)
     const skinPoints=leg.envelope(frame,space)
     field(skinPoints,space)
     for(const {part,bind,bone,samples,follow} of ordered){

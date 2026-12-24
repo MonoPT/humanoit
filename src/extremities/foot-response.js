@@ -13,6 +13,7 @@ export const responseControls=[
   ['Lower leg','shinMuscles','Shin muscles',0,100],
   ['Lower leg','achillesTransition','Achilles transition',0,100],
   ['Lower leg','calfResponse','Muscle response',0,100],
+  ['Lower leg','kneeResponse','Knee response',0,100],
   ['Lower leg','calfStiffness','Tissue stiffness',0,80,-50],
   [spring,'toeSpring','Spring response',0,100],
   [spring,'restCurl','Resting curvature',40,100],

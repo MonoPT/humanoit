@@ -149,6 +149,125 @@ test('the paired lower borders move with their own insertions and keep their vol
   assert.ok(longer<inner&&shorter>outer)
 })
 
+test('a knee reacts on the selected side only and can be removed before IK',()=>{
+  const {body,rest}=fixture(69),digits={left:{kneeResponse:100,calfStiffness:-25}}
+  const frame=structuredClone(rest),p=frame.positions,original=p.slice()
+  assert.equal(finishKnees(body,rest,frame,{}),undefined)
+  assert.equal(finishKnees(body,rest,rest,digits),undefined)
+  assert.deepEqual(p,original)
+  assert.deepEqual(motionLegInputs(digits),{left:digits.left,right:{}})
+  frame.kneeFold=finishKnees(body,rest,frame,digits)
+  let lift=0
+  for(let i=0;i<p.length;i+=3){
+    const local=original[i]>0&&original[i+1]>.35&&original[i+1]<.66
+    for(let j=i;j<i+3;j++){
+      if(!local)assert.equal(p[j],original[j])
+      lift=Math.max(lift,Math.abs(p[j]-original[j]))
+    }
+  }
+  assert.ok(lift>.002&&lift<.009)
+  const blocked=structuredClone(rest),pressure=new Float32Array(p.length/3).fill(1)
+  finishKnees(body,rest,blocked,digits,undefined,pressure)
+  assert.deepEqual(blocked.positions,original)
+  const posed=p.slice()
+  const undone=beforeLegIK(body,rest,frame,digits,new Float32Array(p.length))
+  assert.ok(undone.every((x,i)=>Math.abs(x-original[i])<1e-7))
+  assert.deepEqual(p,posed)
+  assert.deepEqual(frame.joints,rest.joints)
+  assert.deepEqual(rest.positions,original)
+})
+
+test('the same extension demand gives the same relief on mirrored legs',()=>{
+  const {body,rest}=fixture(69)
+  const muscle=(flexion,external)=>({balance:{kneeLoad:{moment:external}},muscle:{kneeMoment:flexion}})
+  const frame=structuredClone(rest)
+  frame.calfMotion=[muscle(12,-48),muscle(0,-60)]
+  finishKnees(body,rest,frame,{kneeResponse:100})
+  const p=frame.positions,half=p.length/2
+  let error=0
+  for(let i=0;i<half;i++){
+    error=Math.max(error,Math.abs(p[i]-(i%3?p[i+half]:-p[i+half])))
+  }
+  assert.ok(error<2e-7)
+  const passive=structuredClone(rest)
+  passive.calfMotion=[muscle(12,20),muscle(0,0)]
+  finishKnees(body,rest,passive,{kneeResponse:100})
+  assert.ok(p.some((x,i)=>Math.abs(x-passive.positions[i])>.0008))
+})
+
+test('a planted knee spreads under load but a high knee never reaches for the floor',()=>{
+  function press(weight,height,stiffness=0,size=1){
+    const {body,rest}=fixture(69)
+    for(const p of [rest.positions,rest.joints])for(let i=0;i<p.length;i++)p[i]*=size
+    const f=structuredClone(rest)
+    const rot=new Quaternion().setFromAxisAngle(new Vector3(1,0,0),Math.PI/2)
+    for(const p of [f.positions,f.joints])for(let i=0;i<p.length;i+=3){
+      new Vector3().fromArray(p,i).applyQuaternion(rot).toArray(p,i)
+      p[i+1]+=height*size
+    }
+    for(let i=0;i<f.rotations.length;i+=4)rot.toArray(f.rotations,i)
+    f.kneel={weight}
+    const orig=f.positions.slice()
+    finishKnees(body,rest,f,{kneeResponse:100,calfStiffness:stiffness})
+    let contact=0
+    for(let i=1;i<orig.length;i+=3){
+      assert.ok(f.positions[i]>=Math.min(0,orig[i])-1e-7)
+      if(f.positions[i]<1e-7&&orig[i]>1e-6)contact++
+    }
+    return {p:f.positions,contact}
+  }
+  const high=press(0,.09)
+  assert.equal(high.contact,0)
+  assert.deepEqual(press(680,.09),high)
+  // A near miss is not support. A zero load must have the same
+  // shape as the unweighted guide, even inside the search distance.
+  for(const h of [.067,.069,.071,.073])assert.deepEqual(press(0,h),press(undefined,h))
+  // A relief that already reaches the floor must not pop up as the
+  // gravity control moves off zero.
+  for(const h of [.054,.058,.061,.063]){
+    const a=press(0,h),b=press(.001,h)
+    assert.ok(a.p.every((x,i)=>Math.abs(x-b.p[i])<1e-6))
+  }
+  const supported=press(680,.063)
+  assert.ok(supported.contact>press(0,.063).contact)
+  // Same material: area scales as length², indentation as length.
+  // A proportionally heavier character should have the same shape.
+  for(const size of [.85,1.15]){
+    const scaled=press(680*size**3,.063,0,size)
+    assert.ok(scaled.p.every((x,i)=>Math.abs(x/size-supported.p[i])<1e-6))
+  }
+  const stiff=press(680,.063,80)
+  assert.ok(supported.contact>=stiff.contact)
+  assert.ok(supported.p.some((x,i)=>Math.abs(x-stiff.p[i])>.0001))
+})
+
+test('a small change in muscle response cannot switch the whole knee to a new load',()=>{
+  function sample(response,z,padding=0){
+    const {body,rest}=fixture(69)
+    rest.calfPadding=[padding,0]
+    const f=structuredClone(rest)
+    f.joints[3*3+2]=z
+    if(response)f.calfMotion=[{drive:{response},balance:{kneeLoad:{moment:-150}},muscle:{kneeMoment:10}}]
+    finishKnees(body,rest,f,{left:{kneeResponse:100}})
+    return f.positions
+  }
+  const reference=sample(0,.14),low=sample(.01,.14)
+  assert.ok(reference.every((x,i)=>Math.abs(x-low[i])<.00004))
+  assert.deepEqual(sample(1,0),sample(0,0))
+  // The drive already contains the transmission factor. At the same
+  // demand the *contrast* changes, not the blend of the two loads.
+  const full=sample(1,.14),soft=sample(.34,.14,1),base=sample(0,.14,1)
+  // Measure below the kneecap, away from thigh volume redistribution.
+  let peak=0
+  for(let i=2;i<full.length;i+=3){
+    if(reference[i-1]>.46)continue
+    const lift=full[i]-reference[i]
+    peak=Math.max(peak,lift)
+    assert.ok(Math.abs(lift*.34-(soft[i]-base[i]))<2e-7)
+  }
+  assert.ok(peak>.0002)
+})
+
 test('load, knee flexion and ankle pitch drive different compartments',()=>{
   const rest={pitch:.37,flexion:.02}
   const raised={...rest,pitch:.81}
