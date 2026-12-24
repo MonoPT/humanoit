@@ -117,14 +117,16 @@ export function footTissueScene(viewport,body,state,pick){
     m.geometry.computeVertexNormals()
     m.geometry.computeBoundingSphere()
   }
-  function update(frame,displayed,digits){
+  function update(frame,displayed,digits,skinOnly){
     if(!anatomy)return
     surfaceFrame=frame
     controls=digits
     skin.update(displayed)
     upload(mesh)
-    anatomy.update({...frame,positions:displayed},digits)
-    for(const obj of parts)upload(obj)
+    if(!skinOnly){
+      anatomy.update({...frame,positions:displayed},digits)
+      for(const obj of parts)upload(obj)
+    }else if(!ready)for(const obj of parts)obj.visible=false
     bounds.setFromArray(skin.positions)
     footBounds.makeEmpty()
     for(const j of skin.foot)footBounds.expandByPoint(sample.fromArray(skin.positions,j*3))
@@ -173,6 +175,7 @@ export function footTissueScene(viewport,body,state,pick){
     for(const m of parts){
       const part=m.userData.part,active=part===selected
       m.visible=mode!=='lift'&&(isolate?active:layers.has(part.kind))
+      if(mode==='lift')continue
       const mat=m.material
       mat.color.setHex(tissueColors[part.kind])
       tissues?.paint(mat,part,mode==='anatomy')

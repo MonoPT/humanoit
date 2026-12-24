@@ -129,8 +129,16 @@ export function openFootTissue(ctx,leg=false){
     else state.isolate=false
     refresh()
   }
+  // The Skin response map needs no internal meshes unless the readout
+  // tracks a selected part. Bring them up to date before revealing either.
+  const onlySkin=()=>state.mode==='lift'&&!state.selected
+  let skinVersion
   function refresh(){
     if(!model)return
+    if(skinVersion!=null&&!onlySkin()){
+      cancelAnimationFrame(raf)
+      return render()
+    }
     const {selected,mode}=state
     for(const b of layerButtons.children)pressed(b,state.layers.has(b.dataset.kind))
     pressed(isolate,state.isolate)
@@ -163,13 +171,19 @@ export function openFootTissue(ctx,leg=false){
     const frame=stage.model
     if(leg&&!model.current(frame.rest))return load(state.side,true)
     const pos=stage.figure.geometry.attributes.position
-    version=pos.version
     const displayed=pos.array.length===body.anchor.length?pos.array:frame.positions
+    if(onlySkin()){
+      skinVersion=pos.version
+      scene.update(frame,displayed,frame.digits??ctx.s.digits,true)
+      return refresh()
+    }
+    skinVersion=null
+    version=pos.version
     scene.update(frame,displayed,frame.digits??ctx.s.digits)
     refresh()
   }
   function requestFrame(){
-    if(!raf&&model&&version!==stage.figure.geometry.attributes.position.version)raf=requestAnimationFrame(render)
+    if(!raf&&model&&(skinVersion??version)!==stage.figure.geometry.attributes.position.version)raf=requestAnimationFrame(render)
   }
   async function load(id,refit=false){
     const ticket=++revision
