@@ -53,6 +53,8 @@ Choose **Full** below the viewport. Open **Viewport settings → Advanced → Fi
 
 The editor applies a preset’s recommended fill when you choose it. Change it at any time. Saved projects reopen with your choice. **Face → Shape → Save current** remembers the current fill with a personal face. **Clay**, **Wireframe** and **Rig** keep separate settings and remember the last fill for **Full**.
 
+For an exaggerated head, open **Face → Shape → Head parameters** and turn off **Limit head scale**. Drag **Head scale** or type a value from 0.5× to 2.5×. Enter `2` for double size. Turning the limit back on restores the 0.8× to 1.3× editing range and leaves the character unchanged.
+
 Use **Anime face rig** in the viewport settings to switch between the illustrated and standard head within Anime. The illustrated head and grouped hair are preview effects. **Export → Viewport image** captures the visible style. Mesh exports use the underlying character geometry and native head.
 
 ### Keep a gaze point while posing
