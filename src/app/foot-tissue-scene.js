@@ -146,6 +146,16 @@ export function footTissueScene(viewport,body,state,pick,refresh){
       focus(state.mode==='pressure'||state.mode==='ground'?'sole':'three')
     }
   }
+  // One step of the deferred sleeve fit. True when nothing is left to do.
+  function settle(){
+    if(!anatomy?.settle)return true
+    if(!anatomy.settle())return false
+    for(const m of parts){
+      const {kind,layer}=m.userData.part
+      if(kind==='muscle'&&!layer)upload(m)
+    }
+    return true
+  }
   function paint(){
     if(!ready)return
     const {mode,selected,isolate,layers,axis,cut,opacity}=state
@@ -195,7 +205,10 @@ export function footTissueScene(viewport,body,state,pick,refresh){
         attr.needsUpdate=true
       }else if(mode==='contact')mat.color.setHex(0x58636b)
       if(mode==='activation')heat(mat.color,part.kind==='pad'?part.pressure:part.activation)
-      if(mode==='thickness'&&Number.isFinite(part.thickness))heat(mat.color,1-part.thickness/25)
+      if(mode==='thickness'){
+        if(Number.isFinite(part.thickness))heat(mat.color,1-part.thickness/25)
+        else if(anatomy.settle&&part.kind==='muscle')mat.color.setHex(0x58636b)
+      }
       mat.emissive.setHex(active?0x38595f:0)
     }
     draw()
@@ -227,5 +240,5 @@ export function footTissueScene(viewport,body,state,pick,refresh){
     renderer.forceContextLoss()
     canvas.remove()
   }
-  return {set,update,paint,focus,clear,dispose}
+  return {set,update,settle,paint,focus,clear,dispose}
 }

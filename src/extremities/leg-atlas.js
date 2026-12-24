@@ -10,6 +10,8 @@ import {bindKneeClearance} from './knee-clearance.js'
 import {muscleDrive} from './calf-fibres.js'
 import {calfSurface} from './calf-surface.js'
 import {achillesSurface} from './calf-achilles.js'
+import {seatFootTendons,seatCompartments} from './leg-corridors.js'
+import {bindSheaths} from './leg-sheaths.js'
 import {registerLeg} from './leg-registration.js'
 
 const tau=2*Math.PI
@@ -68,8 +70,9 @@ export function bindLegAtlas(body,side,rest,atlas){
   cover.seat(bindings)
   // Digit tendons use the posed phalanges. Retain source order for selection.
   const ordered=bindings.slice().sort((a,b)=>Number(!a.bone)-Number(!b.bone))
-  for(const link of ordered)link.follow=cover.couple(link)
-  cover.dispose()
+  for(const link of ordered)if(link.bone)link.follow=cover.couple(link)
+  seatFootTendons(bindings,basis,map,cover.faces,interior)
+  for(const link of ordered)if(!link.bone)link.follow=cover.couple(link)
   const seatHeel=heelInsertion(bindings)
   const motion=pivots(leg,rest,bindings)
   const separate=bindKneeClearance(bindings,basis,motion.ids)
@@ -79,6 +82,7 @@ export function bindLegAtlas(body,side,rest,atlas){
   field(interior,basis)
   const solve=calfLayers(bindings,basis,rows,distance)
   const shells=[]
+  let calibrating=!!solve,carry,sheaths
   if(solve){
     // Solve from superficial to deep, then lay the exposed tendon over
     // soleus. This order must not depend on the source's selection order.
@@ -98,9 +102,10 @@ export function bindLegAtlas(body,side,rest,atlas){
   // replaces that buffer; posed skin coverage still changes every frame.
   const polar=new WeakMap()
   const buffer=new Vector3(),tmp=new Vector3()
-  for(const link of bindings){
+  for(const link of bindings)samplePoints(link)
+  function samplePoints(link){
     const {bind,part,local,bone}=link
-    if(bone)continue
+    if(bone)return
     const data=link.samples=new Float32Array(bind.length/3*7)
     const fixed=new Float64Array(bind.length)
     polar.set(data,fixed)
@@ -149,7 +154,8 @@ export function bindLegAtlas(body,side,rest,atlas){
   function update(frame){
     const sample=leg.sample(frame,frame.dynamics?.loads??frame.footLoads)
     const {space,support,delta}=sample
-    const state=frame.calfMotion?.[index],drive=state?.drive??sample.drive
+    const state=frame.calfMotion?.[index],slide=state?.glide??0
+    const drive=state?.drive?{...state.drive}:sample.drive
     const {up,out,front}=space
     motion.update(frame)
     // Roll around the distal femoral condyles rather than a zero-radius hinge.
@@ -166,7 +172,7 @@ export function bindLegAtlas(body,side,rest,atlas){
     const skinPoints=leg.envelope(frame,space)
     separate()
     field(skinPoints,space)
-    for(const {part,bind,bone,samples,follow} of ordered){
+    function pose({part,bind,bone,samples,follow},skinPoints){
       const {positions:p,key}=part,rig=bone?motion.ids.get(bone):calf
       const fixed=polar.get(samples)
       const activity=part.activation=muscleDrive(drive,key,part.layer)
@@ -189,7 +195,7 @@ export function bindLegAtlas(body,side,rest,atlas){
             const dr=ramp*(follow+bulge)
             const change=skin>.003?Math.min(dr,Math.max(-.014,skin-r-.001)*ramp):0
             buffer.addScaledVector(out,change*a).addScaledVector(front,change*b)
-            if(part.kind==='muscle')buffer.addScaledVector(up,ramp*outer*((state?.glide??0)+.003*drive.slide))
+            if(part.kind==='muscle')buffer.addScaledVector(up,ramp*outer*(slide+.003*drive.slide))
             if(skin>0&&t>.16&&t<.88)minimum=Math.min(minimum,skin-r-change)
           }
         }
@@ -200,7 +206,25 @@ export function bindLegAtlas(body,side,rest,atlas){
       if(part.id==='achilles')seatHeel?.(foot)
       if(!bone)contain(p,space,smooth(1.6,2.42,space.flexion-basis.flexion))
     }
-    solve?.(space,drive,state?.glide??0,smooth(1.6,2.42,angle),leg.fibres.update(drive,state?.glide))
+    for(const link of ordered)if(!sheaths||!link.shell||link.part.layer)pose(link,skinPoints)
+    solve?.(space,drive,slide,smooth(1.6,2.42,angle),leg.fibres.update(drive,state?.glide))
+    for(const shell of shells)shell.update(space,skinPoints)
+    if(calibrating){
+      // Primary surfaces and bones are now in place. Partial/open
+      // imports without viable sections retain the older point fit.
+      cover.measure()
+      sheaths=bindSheaths(bindings,basis,skinPoints,cover.faces,link=>{
+        link.follow=cover.couple(link)
+        samplePoints(link)
+        pose(link,skinPoints)
+      })
+      if(!sheaths)carry=seatCompartments(bindings,basis,map,cover.faces,interior)
+      calibrating=false
+    }else if(sheaths)sheaths.live(space,skinPoints,pose,cover.measure)
+    else{
+      carry?.(space)
+      cover.measure()
+    }
     for(const {part,shell} of bindings){
       if(shell)continue
       const p=part.positions
@@ -208,10 +232,12 @@ export function bindLegAtlas(body,side,rest,atlas){
       for(let k=1;k<p.length;k+=3)floor=Math.min(floor,p[k])
       part.ground=1000*floor
     }
-    for(const shell of shells)shell.update(space,skinPoints)
   }
   // Calibrate once on the actual rest frame, never on the first scrubbed pose.
   if(solve)update(rest)
+  cover.dispose()
+  // update() is the playback path. A complete atlas also exposes settle():
+  // advance one step at a time until true before checking volume/clearance.
   return {atlas:true,map,parts:bindings.map(link=>link.shell?.output??link.part),
-    current:leg.current,skinLift:leg.skinLift,update}
+    current:leg.current,skinLift:leg.skinLift,update,settle:sheaths?.settle}
 }

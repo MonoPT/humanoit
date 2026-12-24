@@ -1,6 +1,8 @@
 import {Box3,BufferAttribute,BufferGeometry,Triangle,Vector3} from 'three'
 import {MeshBVH,CENTER} from 'three-mesh-bvh'
 import {smooth} from '../math/mesh.js'
+import {digitalPath} from './leg-corridors.js'
+import {coverTransport} from './cover-transport.js'
 import {seatCortex} from './foot-anatomy-spacing.js'
 import {rigidPart} from './foot-anatomy-rigid.js'
 import {legWitness} from './leg-witness.js'
@@ -68,13 +70,17 @@ export function legCover(body,rest,map){
       for(let k=0;k<bind.length;k++)bind[k]=points[k]*.001
     }
   }
-  const digits=[],buffer=new Vector3()
+  const digits=[],sheets=[],buffer=new Vector3()
   function couple({part,bind,bone,local}){
     const anchored=typeof bone==='number'
     const soft=!bone
     const ray=anchored||part.id?.startsWith('metatarsal')
     if(ray)seatRay(bind,anchored?.0021:.0038)
     const samples=[]
+    const transport=soft&&!part.layer&&part.kind==='muscle'?coverTransport(bind):null
+    const digital=transport&&digitalPath(part.id)
+    const target=transport?.goal??bind
+    if(transport)target.set(bind)
     for(let i=0;i<bind.length;i+=3){
       const y=local[i+1]
       if(soft&&y>.078&&y<.152)continue
@@ -92,10 +98,15 @@ export function legCover(body,rest,map){
       // A witness on a shared edge has two valid face normals. For a
       // rigid seat use the shortest direction, independent of winding.
       if(!soft&&!anchored&&near.distance>1e-6)n.copy(q).multiplyScalar(Math.sign(gap)/near.distance)
-      if(gap<inset)v.copy(hit.point).addScaledVector(n,-inset).toArray(bind,i)
-      samples.push({i,a,b,c,u:w.x,v:w.y,w:w.z,depth:Math.max(inset,gap),
+      // A digital muscle has less usable space at the tapered outer
+      // toes. Limit the requested depth near the dorsal/plantar turn.
+      const relief=digital&&y<0?(.00184-.00115*smooth(.021,.041,local[i]))*smooth(.035,.095,local[i+2]):0
+      const depth=inset-relief
+      if(gap<depth)v.copy(hit.point).addScaledVector(n,-depth).toArray(target,i)
+      samples.push({i,a,b,c,u:w.x,v:w.y,w:w.z,depth:Math.max(depth,gap),
         weight:anchored?1:y<0?smooth(.022,.008,gap):smooth(.015,.001,gap)})
     }
+    transport?.apply(bind)
     // Use the foot inspector's polar fit for small bones. The skin supplies
     // pose anchors, never a per-frame scale or shear.
     let rigid
@@ -116,8 +127,12 @@ export function legCover(body,rest,map){
       s.offset=v.clone().sub(digit.origin)
       s.weightBone=.8*smooth(.022,.01,v.distanceTo(digit.center))
     }
+    const planes=transport&&new Float64Array(samples.length*4)
+    if(planes)sheets.push({planes,p,part,samples})
     return skin=>{
-      let min=Infinity
+      const goal=transport?.goal??p
+      if(transport)goal.set(p)
+      let min=Infinity,j=0
       for(const s of samples){
         tri.a.fromArray(skin,s.a);tri.b.fromArray(skin,s.b);tri.c.fromArray(skin,s.c)
         tri.getNormal(n)
@@ -128,16 +143,36 @@ export function legCover(body,rest,map){
           v.lerp(w,s.weight)
           const d=s.attachment
           if(d)v.lerp(w.copy(s.offset).applyMatrix3(d.rigid.rotation).add(buffer.fromArray(d.p)),s.weightBone)
-          v.toArray(p,s.i)
+          v.toArray(goal,s.i)
         }
-        const gap=q.sub(v).dot(n)
-        if(gap>=0)min=Math.min(min,gap)
+        if(planes){
+          n.toArray(planes,j)
+          planes[j+3]=q.dot(n)
+          j+=4
+        }else{
+          const gap=q.sub(v).dot(n)
+          if(gap>=0)min=Math.min(min,gap)
+        }
       }
+      transport?.apply(p)
       if(rigid)rigid.pose(p,p)
       if(Number.isFinite(min))part.thickness=Math.min(part.thickness,min*1000)
     }
   }
-  return {seat,couple,faces,dispose:()=>geometry.dispose()}
+  // On a sheet the witness target isn't the transported position.
+  // Sample the heat map after the material filter and compartment fit.
+  function measure(){
+    for(const {planes,p,part,samples} of sheets){
+      let min=Infinity,j=0
+      for(const {i} of samples){
+        const gap=planes[j+3]-n.fromArray(planes,j).dot(v.fromArray(p,i))
+        if(gap>=0)min=Math.min(min,gap)
+        j+=4
+      }
+      if(Number.isFinite(min))part.thickness=Math.min(part.thickness,min*1000)
+    }
+  }
+  return {seat,couple,measure,faces,dispose:()=>geometry.dispose()}
 }
 
 // Seat the Achilles insertion on the fitted calcaneus itself. The overlying
@@ -165,9 +200,12 @@ export function heelInsertion(bindings){
   }
   g.dispose()
   const positions=tendon.part.positions
-  return foot=>{
+  return (foot,relative,offset)=>{
     for(const pin of pins){
-      q.copy(pin.anchor).applyQuaternion(foot.q).add(foot.shift)
+      q.copy(pin.anchor)
+      if(relative)q.applyQuaternion(relative.rotation).add(relative.shift)
+      q.applyQuaternion(foot.q).add(foot.shift)
+      if(offset)q.add(offset)
       p.fromArray(positions,pin.i).lerp(q,pin.weight).toArray(positions,pin.i)
     }
   }
