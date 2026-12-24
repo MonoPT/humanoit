@@ -106,7 +106,8 @@ function fromPage(path,signal){
 
 // Install before solver modules evaluate. No network await between handling
 // init and installing the solver's own handler for the following message.
-const workerGlobal=typeof (/** @type {any} */ (globalThis)).DedicatedWorkerGlobalScope!=='undefined'&&globalThis instanceof (/** @type {any} */ (globalThis)).DedicatedWorkerGlobalScope
+const workerScope=/** @type {any} */ (globalThis)
+const workerGlobal=typeof workerScope.DedicatedWorkerGlobalScope!=='undefined'&&self instanceof workerScope.DedicatedWorkerGlobalScope
 export const workerPack=web&&!env()?.HUMANOIT_PROFILE_ONLY&&workerGlobal?
   new Promise(resolve=>{
 /** @param {MessageEvent} event */

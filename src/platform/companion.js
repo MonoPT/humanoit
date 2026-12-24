@@ -20,7 +20,8 @@ let client
 export function currentCompanion(){return client}
 /** @param {CompanionClient | undefined} connection */
 export function installCompanion(connection){client=connection}
-const worker=web&&typeof (/** @type {any} */ (globalThis)).DedicatedWorkerGlobalScope!=='undefined'&&globalThis instanceof (/** @type {any} */ (globalThis)).DedicatedWorkerGlobalScope
+const workerScope=/** @type {any} */ (globalThis)
+const worker=web&&typeof workerScope.DedicatedWorkerGlobalScope!=='undefined'&&self instanceof workerScope.DedicatedWorkerGlobalScope
 /** @type {Record<string, {available?: boolean, backend?: string | null}>} */
 let state={}
 const clothKeys=['cloth','garment']
