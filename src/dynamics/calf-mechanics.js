@@ -31,8 +31,8 @@ export function calfMechanics(body,rest,side,quality){
     const ball=[forward(frame.joints[foot],frame.joints[foot+2]),frame.joints[foot+1]]
     const angle=space.pitch-basis.pitch,flexion=space.flexion-basis.flexion
     const links=segments(mass,length,basis.length)
-    const support=sole(p,frame.dynamics?.pressure??frame.footPressure,forward)
-    const arm=cop??(support!=null?support-ankle[0]:(angle>.05?1:.34)*(ball[0]-ankle[0]))
+    const support=sole(p,frame.dynamics?.pressure??frame.footPressure)
+    const arm=cop??(support?forward(support[0],support[2])-ankle[0]:(angle>.05?1:.34)*(ball[0]-ankle[0]))
     const force=vertical??load*mass*gravity*.5
     const input={ankle,knee,ball,gravity,time,contacts:contacts??[{p:[ankle[0]+arm,0],x:horizontal,y:force}],...planar}
     const last=prior?.owner===volume?prior:null

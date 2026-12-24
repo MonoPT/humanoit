@@ -217,19 +217,26 @@ export function bindDialogs(ctx){
     if(ctx.hairPreview)return ctx.notify('Apply or leave the hairstyle preview before exporting.')
     const {main,close}=modal('Export '+ctx.s.name,{cls:'export-window'})
     const save=(name,description,ico,fn)=>main.append(action(name,description,ico,()=>{close();fn()}))
+    let textures='embedded',hair='',cards=''
     const send=kind=>()=>ctx.task('Preparing export…',async()=>{
       const {exportAsset}=await import('./export.js')
-      await exportAsset(ctx,kind)
+      await exportAsset(ctx,kind,undefined,{textures:textures!=='none',hair:hair||undefined,cards:cards||undefined})
     })
     const size=button(ctx.resolution+' px',()=>{
       ctx.preferences('textures').addEventListener('settings-saved',updateSize)
     },'Settings','secondary')
     const updateSize=()=>size.lastChild.textContent=ctx.resolution+' px'
     size.setAttribute('aria-label','Texture settings')
-    main.append(div('line atlas',span('','Texture size per tile'),size))
+    main.append(div('line atlas',span('','Texture size per tile'),size),
+      div('line atlas game-bones',span('','GLB textures'),
+        select('GLB textures',{embedded:'Embedded',none:'None · Geometry only'},textures,v=>textures=v)))
     if(ctx.s.engine==='epic')main.append(div('line atlas game-bones',span('','Game bone names'),
       select('Game bone names',Object.fromEntries(Object.entries(boneNames).map(([id,{label}])=>[id,label])),
-        preference('boneNames'),id=>setPref('boneNames',id))))
+        preference('boneNames'),id=>setPref('boneNames',id))),
+      div('line atlas game-bones',span('','Game hair'),
+        select('Game hair',{'':'Default',strands:'Strands',shell:'Closed shell',none:'None'},hair,v=>hair=v)),
+      div('line atlas game-bones',span('','Game brows and lashes'),
+        select('Game brows and lashes',{'':'Default',solid:'Solid',omit:'Omit'},cards,v=>cards=v)))
     main.append(assetTerms(ctx))
     save('Editable project','Humanoit file with local assets','FileBox',()=>ctx.downloadProject())
     if(ctx.s.engine==='epic')save('Community character','Preset file to propose for the Humanoit library','Upload',async()=>{

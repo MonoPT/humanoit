@@ -4,6 +4,7 @@ import {editRegion} from '../clothing/wardrobe.js'
 import {CommandError} from './errors.js'
 export {CommandError}
 const handlers={
+  variation:()=>import('./variation.js'),
   design:()=>import('./design.js'),
   controls:()=>import('./controls.js'),
   files:()=>import('./files.js'),

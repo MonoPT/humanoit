@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {createServer} from 'node:http'
 import {chmod,mkdtemp,readFile,readdir,rm,stat,symlink,utimes,writeFile} from 'node:fs/promises'
@@ -122,6 +123,19 @@ test('workspace is local only and skips unrelated files, symlinks and invalid pa
     assert.equal((await save('link.humanoit',body,'bogus')).status,409)
     assert.deepEqual(await (await get()).json(),{projects:[]})
   }
+})
+
+test('one unreadable project does not hide the others',async t=>{
+  if(process.getuid?.()===0)return t.skip('root can read every file')
+  const {dir,get,save}=await fixture(t)
+  await save('Good.humanoit',bundle('good'))
+  const locked=join(dir,'Locked.humanoit')
+  await writeFile(locked,bundle('locked'))
+  if(process.platform==='win32')execFileSync('icacls',[locked,'/deny','*S-1-1-0:(RD)'])
+  else await chmod(locked,0)
+  const res=await get()
+  assert.equal(res.status,200)
+  assert.deepEqual((await res.json()).projects.map(p=>p.file),['Good.humanoit'])
 })
 
 test('GLB exports create a new file without overwriting or entering the project list',async t=>{

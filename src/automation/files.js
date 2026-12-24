@@ -63,7 +63,7 @@ export async function run(ctx,name,args,{signal,progress,guard}){
   }
 }
 
-async function exportGlb(ctx,{preset,name,textureSize=ctx.resolution,boneNames},folderId,signal,progress){
+async function exportGlb(ctx,{preset,name,textureSize=ctx.resolution,textures,boneNames,hair,cards},folderId,signal,progress){
   if(preset!=='rigged'&&ctx.s.engine!=='epic')
     throw new CommandError('This character supports the rigged preset only.')
   if(preset==='animation'&&!isRigged(ctx.s))
@@ -92,8 +92,8 @@ async function exportGlb(ctx,{preset,name,textureSize=ctx.resolution,boneNames},
         const saved=await projectStore.saveGlb(file,bytes,folderId,signal)
         if(saved.file!==file||!saved.version)throw Error('Could not verify GLB.')
         ctx.notify('Exported '+file+' to Projects.')
-        return {file,bytes:bytes.byteLength,preset,textureSize}
-      },{names:boneNames})
+        return {file,bytes:bytes.byteLength,preset,...(textures==='none'?{textures}:{textureSize}),...(hair&&{hair}),...(cards&&{cards})}
+      },{names:boneNames,textures:textures!=='none',hair,cards})
     }catch(error){
       if(error instanceof CommandError)return error
       if(error.status===409)return new CommandError('Choose a new export name. Existing files are never replaced.')

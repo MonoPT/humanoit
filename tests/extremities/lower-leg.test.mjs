@@ -1,3 +1,6 @@
+import {replayFit} from '../../src/app/calf-replay.js'
+import {buildCage} from '../../src/dynamics/calf-cage.js'
+import {projectCalf} from '../../src/dynamics/calf-projection.js'
 import {calfSolid} from '../../src/dynamics/calf-solid.js'
 import {tissueActivity} from '../../src/dynamics/tissue-activity.js'
 import {calfVolume} from '../../src/dynamics/calf-volume.js'
@@ -5,7 +8,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BufferAttribute,BufferGeometry,Matrix4,Quaternion,Vector3,Vector4} from 'three'
 import {MeshBVH} from 'three-mesh-bvh'
-import {applyLowerLeg,beforeLegIK,finishKnees,lowerLeg,lowerLegDrive,motionLegInputs,shapeCalves} from '../../src/extremities/lower-leg.js'
+import {applyLowerLeg,beforeLegIK,finishKnees,lowerLeg,lowerLegDrive,motionLegInputs,movingCalfMask,shapeCalves} from '../../src/extremities/lower-leg.js'
 import {createLowerLegAnatomy} from '../../src/extremities/lower-leg-anatomy.js'
 import {updateCalfRelief} from '../../src/extremities/calf-relief.js'
 import {encodePreview} from '../../src/motion/preview-encode.js'
@@ -147,6 +150,125 @@ test('the paired lower borders move with their own insertions and keep their vol
   const [longer]=troughs({calfMedialLength:100})
   const [,shorter]=troughs({calfLateralLength:-100})
   assert.ok(longer<inner&&shorter>outer)
+})
+
+test('a knee reacts on the selected side only and can be removed before IK',()=>{
+  const {body,rest}=fixture(69),digits={left:{kneeResponse:100,calfStiffness:-25}}
+  const frame=structuredClone(rest),p=frame.positions,original=p.slice()
+  assert.equal(finishKnees(body,rest,frame,{}),undefined)
+  assert.equal(finishKnees(body,rest,rest,digits),undefined)
+  assert.deepEqual(p,original)
+  assert.deepEqual(motionLegInputs(digits),{left:digits.left,right:{}})
+  frame.kneeFold=finishKnees(body,rest,frame,digits)
+  let lift=0
+  for(let i=0;i<p.length;i+=3){
+    const local=original[i]>0&&original[i+1]>.35&&original[i+1]<.66
+    for(let j=i;j<i+3;j++){
+      if(!local)assert.equal(p[j],original[j])
+      lift=Math.max(lift,Math.abs(p[j]-original[j]))
+    }
+  }
+  assert.ok(lift>.002&&lift<.009)
+  const blocked=structuredClone(rest),pressure=new Float32Array(p.length/3).fill(1)
+  finishKnees(body,rest,blocked,digits,undefined,pressure)
+  assert.deepEqual(blocked.positions,original)
+  const posed=p.slice()
+  const undone=beforeLegIK(body,rest,frame,digits,new Float32Array(p.length))
+  assert.ok(undone.every((x,i)=>Math.abs(x-original[i])<1e-7))
+  assert.deepEqual(p,posed)
+  assert.deepEqual(frame.joints,rest.joints)
+  assert.deepEqual(rest.positions,original)
+})
+
+test('the same extension demand gives the same relief on mirrored legs',()=>{
+  const {body,rest}=fixture(69)
+  const muscle=(flexion,external)=>({balance:{kneeLoad:{moment:external}},muscle:{kneeMoment:flexion}})
+  const frame=structuredClone(rest)
+  frame.calfMotion=[muscle(12,-48),muscle(0,-60)]
+  finishKnees(body,rest,frame,{kneeResponse:100})
+  const p=frame.positions,half=p.length/2
+  let error=0
+  for(let i=0;i<half;i++){
+    error=Math.max(error,Math.abs(p[i]-(i%3?p[i+half]:-p[i+half])))
+  }
+  assert.ok(error<2e-7)
+  const passive=structuredClone(rest)
+  passive.calfMotion=[muscle(12,20),muscle(0,0)]
+  finishKnees(body,rest,passive,{kneeResponse:100})
+  assert.ok(p.some((x,i)=>Math.abs(x-passive.positions[i])>.0008))
+})
+
+test('a planted knee spreads under load but a high knee never reaches for the floor',()=>{
+  function press(weight,height,stiffness=0,size=1){
+    const {body,rest}=fixture(69)
+    for(const p of [rest.positions,rest.joints])for(let i=0;i<p.length;i++)p[i]*=size
+    const f=structuredClone(rest)
+    const rot=new Quaternion().setFromAxisAngle(new Vector3(1,0,0),Math.PI/2)
+    for(const p of [f.positions,f.joints])for(let i=0;i<p.length;i+=3){
+      new Vector3().fromArray(p,i).applyQuaternion(rot).toArray(p,i)
+      p[i+1]+=height*size
+    }
+    for(let i=0;i<f.rotations.length;i+=4)rot.toArray(f.rotations,i)
+    f.kneel={weight}
+    const orig=f.positions.slice()
+    finishKnees(body,rest,f,{kneeResponse:100,calfStiffness:stiffness})
+    let contact=0
+    for(let i=1;i<orig.length;i+=3){
+      assert.ok(f.positions[i]>=Math.min(0,orig[i])-1e-7)
+      if(f.positions[i]<1e-7&&orig[i]>1e-6)contact++
+    }
+    return {p:f.positions,contact}
+  }
+  const high=press(0,.09)
+  assert.equal(high.contact,0)
+  assert.deepEqual(press(680,.09),high)
+  // A near miss is not support. A zero load must have the same
+  // shape as the unweighted guide, even inside the search distance.
+  for(const h of [.067,.069,.071,.073])assert.deepEqual(press(0,h),press(undefined,h))
+  // A relief that already reaches the floor must not pop up as the
+  // gravity control moves off zero.
+  for(const h of [.054,.058,.061,.063]){
+    const a=press(0,h),b=press(.001,h)
+    assert.ok(a.p.every((x,i)=>Math.abs(x-b.p[i])<1e-6))
+  }
+  const supported=press(680,.063)
+  assert.ok(supported.contact>press(0,.063).contact)
+  // Same material: area scales as length², indentation as length.
+  // A proportionally heavier character should have the same shape.
+  for(const size of [.85,1.15]){
+    const scaled=press(680*size**3,.063,0,size)
+    assert.ok(scaled.p.every((x,i)=>Math.abs(x/size-supported.p[i])<1e-6))
+  }
+  const stiff=press(680,.063,80)
+  assert.ok(supported.contact>=stiff.contact)
+  assert.ok(supported.p.some((x,i)=>Math.abs(x-stiff.p[i])>.0001))
+})
+
+test('a small change in muscle response cannot switch the whole knee to a new load',()=>{
+  function sample(response,z,padding=0){
+    const {body,rest}=fixture(69)
+    rest.calfPadding=[padding,0]
+    const f=structuredClone(rest)
+    f.joints[3*3+2]=z
+    if(response)f.calfMotion=[{drive:{response},balance:{kneeLoad:{moment:-150}},muscle:{kneeMoment:10}}]
+    finishKnees(body,rest,f,{left:{kneeResponse:100}})
+    return f.positions
+  }
+  const reference=sample(0,.14),low=sample(.01,.14)
+  assert.ok(reference.every((x,i)=>Math.abs(x-low[i])<.00004))
+  assert.deepEqual(sample(1,0),sample(0,0))
+  // The drive already contains the transmission factor. At the same
+  // demand the *contrast* changes, not the blend of the two loads.
+  const full=sample(1,.14),soft=sample(.34,.14,1),base=sample(0,.14,1)
+  // Measure below the kneecap, away from thigh volume redistribution.
+  let peak=0
+  for(let i=2;i<full.length;i+=3){
+    if(reference[i-1]>.46)continue
+    const lift=full[i]-reference[i]
+    peak=Math.max(peak,lift)
+    assert.ok(Math.abs(lift*.34-(soft[i]-base[i]))<2e-7)
+  }
+  assert.ok(peak>.0002)
 })
 
 test('load, knee flexion and ankle pitch drive different compartments',()=>{
@@ -580,6 +702,77 @@ test('moving internal sections push the native skin, conserve flux and match the
   assert.equal(leg.skinLift(frame,{},map,values).peak,0)
 })
 
+test('Skin response projects recorded calf volume even on a cold or superseded fit',()=>{
+  const {body,rest,frame}=fixture()
+  const padded=shapeCalves(body,rest,[null,{calfFat:48}])
+  const digits={left:{calfResponse:65},right:{calfResponse:80}},loads=[1,.7]
+  const motion={time:0,settings:{calfVolume:true}}
+  const both=applyLowerLeg(body,padded,structuredClone(frame),digits,loads,null,motion)
+  const previous=both.map(({drive})=>({drive:{...drive,out:.003,front:-.002},glide:.004,fullness:.5}))
+  const replay=structuredClone(frame)
+  replay.calfMotion=applyLowerLeg(body,padded,replay,digits,loads,null,{time:0,replay:true,previous})
+  const prior=structuredClone(replay),cold=structuredClone(padded)
+  const map=Int32Array.from({length:body.anchor.length/3},(_,i)=>i),values=new Float32Array(map.length)
+  const delta=new Vector3(),start=new Vector3()
+  for(const index of [0,1]){
+    assert.ok(previous[index].drive.solid0!=null)
+    const leg=lowerLeg(body,cold,index)
+    // The inspector may outlive the most recent binding to these positions.
+    if(index)lowerLeg(body,{...cold,joints:cold.joints.slice()},index)
+    const {out,front}=leg.sample(replay,loads).space
+    const {peak}=leg.skinLift(replay,digits,map,values)
+    let max=0
+    for(const {k,a,b} of leg.points){
+      delta.fromArray(replay.positions,k).sub(start.fromArray(frame.positions,k))
+      const mm=1000*Math.abs(a*delta.dot(out)+b*delta.dot(front))
+      max=Math.max(max,mm)
+      assert.ok(Math.abs(values[k/3]*4-mm)<.0001)
+    }
+    assert.ok(max>.1&&Math.abs(peak-max)<.0001)
+    assert.equal(leg.skinLift(replay,digits,map,values).peak,peak)
+  }
+  assert.deepEqual(replay,prior)
+})
+
+test('a deferred calf fit ignores a late binding and falls back on a worker error',t=>{
+  const original=globalThis.Worker,jobs=[]
+  t.after(()=>{if(original)globalThis.Worker=original;else delete globalThis.Worker})
+  globalThis.Worker=class extends EventTarget{
+    postMessage(data){this.input=structuredClone(data);jobs.push(this)}
+    terminate(){this.closed=true}
+  }
+  const {body,rest,frame}=fixture()
+  const digits={left:{calfResponse:75}}
+  frame.calfMotion=applyLowerLeg(body,rest,frame,digits,[1,0],null,{time:0,settings:{calfVolume:true}})
+  const map=Int32Array.from({length:body.anchor.length/3},(_,i)=>i)
+  const cold=()=>lowerLeg(body,structuredClone(rest),0)
+  function read(leg,start){
+    const values=new Float32Array(map.length)
+    const stats=leg.skinLift(frame,digits,map,values,start)
+    return stats.pending?null:values
+  }
+  const expected=read(cold()),leg=cold()
+  let paints=0
+  const fit=replayFit(()=>paints++)
+  assert.equal(read(cold(),fit.start),null)
+  fit.cancel()
+  assert.equal(read(leg,fit.start),null)
+  assert.equal(read(leg,fit.start),null)
+  assert.equal(jobs.length,2)
+  jobs[0].onmessage({data:null})
+  assert.equal(paints,0)
+  jobs[1].onmessage({data:projectCalf(buildCage(jobs[1].input),true)})
+  assert.deepEqual(read(leg,fit.start),expected)
+  const fallback=cold()
+  assert.equal(read(fallback,fit.start),null)
+  jobs[2].dispatchEvent(new Event('messageerror'))
+  assert.deepEqual(read(fallback,fit.start),expected)
+  assert.equal(paints,2)
+  assert.ok(jobs.every(job=>job.closed))
+  globalThis.Worker=class{constructor(){throw Error('blocked')}}
+  assert.deepEqual(read(cold(),fit.start),expected)
+})
+
 function crossings({positions,indices}){
   const geometry=new BufferGeometry()
   geometry.setAttribute('position',new BufferAttribute(positions,3))
@@ -751,6 +944,36 @@ test('atlas fitting separates the two legs, preserves bone lengths and resets ac
   assert.deepEqual(atlas,original)
 })
 
+test('the atlas preserves knee clearance when the shin shortens between keys',()=>{
+  const {body,rest,frame}=fixture()
+  // Two flat articular patches in atlas millimetres. Interpolating two
+  // positions can shorten a shin while the bone rotations remain rigid.
+  const patch=y=>{
+    const points=[66,y,66,80,y,66,80,y,80,66,y,80],indices=[0,2,1,0,3,2]
+    if(y===380)for(let i=0;i<y;i+=10){
+      const k=points.length/3
+      points.push(66,i,66,80,i,80)
+      if(i)indices.push(k-2,k-1,k,k,k-1,k+1)
+    }
+    return {points:Float32Array.from(points),indices:Uint16Array.from(indices)}
+  }
+  const atlas=new Map([['tibia',patch(380)],['femur',patch(383)]])
+  const leg=bindLegAtlas(body,'left',rest,atlas)
+  const [shin,thigh]=leg.parts.map(p=>p.positions)
+  const gap=()=>Math.min(...thigh.filter((_,i)=>i%3===1))-Math.max(...shin.filter((_,i)=>i%3===1))
+  leg.update(rest)
+  const initial=thigh.slice(),h=gap()
+  assert.ok(h>0)
+  const y=frame.joints[4]
+  for(const depth of [.001,.008]){
+    frame.joints[4]=y-h-depth
+    leg.update(frame)
+    assert.ok(gap()>0&&gap()<h)
+  }
+  leg.update(rest)
+  assert.deepEqual(thigh,initial)
+})
+
 test('the exposed Achilles sheet spans heel to soleus even with a folded guide',()=>{
   const space={ankle:new Vector3(),out:new Vector3(1,0,0),up:new Vector3(0,1,0),front:new Vector3(0,0,1),length:.4}
   const faces=Uint16Array.of(0,1,2,0,2,3)
@@ -848,4 +1071,25 @@ test('active volume replays on the selected leg, releases, and is removed once b
   assert.deepEqual(replay.positions,loaded.positions)
   assert.deepEqual(make(-.001,.04,loaded.calfMotion).positions,quiet.positions)
   assert.equal(make(0,0,null,{settings:{}}).calfMotion[1].volume,undefined)
+})
+
+test('an unavailable calf solid keeps radial sway on replay and on the way into IK',()=>{
+  const {body,rest,frame}=fixture(),digits={right:{calfResponse:100}}
+  const leg=lowerLeg(body,rest,1)
+  const saved=applyLowerLeg(body,rest,structuredClone(frame),digits,[1,1],null,{time:0,settings:{}})[1]
+  Object.assign(saved.drive,{out:.003,front:-.002})
+  const pose=calfVolume=>{
+    const f=structuredClone(frame)
+    f.footLoads=[1,1]
+    f.calfMotion=applyLowerLeg(body,rest,f,digits,f.footLoads,null,
+      {time:0,previous:[,saved],replay:true,settings:{calfVolume}})
+    return f
+  }
+  const plain=pose(false)
+  leg.volumeField=null
+  assert.equal(movingCalfMask(body,rest,digits),undefined)
+  const replay=pose(true)
+  assert.ok(replay.positions.every((v,i)=>v===plain.positions[i]))
+  const input=beforeLegIK(body,rest,replay,digits,new Float32Array(frame.positions.length))
+  assert.ok(input.every((v,i)=>Math.abs(v-frame.positions[i])<2e-7))
 })

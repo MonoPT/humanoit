@@ -25,7 +25,7 @@ function text(value,label,max,optional=false){
 
 // These fields belong to one person's workspace, not to the character.
 const personal=['viewpoint','camera','hairHistoryId','customId','rig','references','startClip']
-const bodies=new Set(['asian','anime','neutral'])
+const bodies=new Set(['asian','anime','evan','neutral'])
 const donors=new Set([...bodies,'petite'])
 
 // A character is the recipe the editor saves, never a model. Reject anything
@@ -33,10 +33,10 @@ const donors=new Set([...bodies,'petite'])
 // presets, photo maps, sculpt binaries and embedded images.
 function checkState(state){
   if(!plain(state)||state.engine!=='epic'||state.version!==3)throw Error('Export the character from a current MetaHuman project.')
-  if(!bodies.has(state.preset))throw Error('Start from Petite, Anime or Neutral. Other presets belong to their publisher.')
+  if(!bodies.has(state.preset))throw Error('Start from Petite, Anime, Evan or Neutral. Other presets belong to their publisher.')
   if(Object.keys(state.attachments??{}).length)
     throw Error('This character uses imported or generated files ('+Object.keys(state.attachments).join(', ')+'). Remove them first.')
-  if(state.prior!=null)throw Error('This body comes from an imported file. Start from Petite, Anime or Neutral.')
+  if(state.prior!=null)throw Error('This body comes from an imported file. Start from Petite, Anime, Evan or Neutral.')
   if(state.blend?.raw||state.blend?.amount&&!donors.has(state.blend.key))
     throw Error('Remove the body blend from another preset.')
   for(const layer of state.layers??[])for(const source of layer?.sources??[]){

@@ -14,7 +14,7 @@ The source-only adapter accepts masks or a user-provided [prashants975 beard seg
 | --- | --- |
 | NixieFX controls in `src/app/nixie/` | [NixieFX MIT license](public/licenses/NixieFX.txt) |
 | Curl mathematics adapted from [GroomLab](https://github.com/thekesslereffect/groomlab/tree/596391487a37e20f6216fed06666a637609be96e) in `src/hair-studio/lock-curl.js` | [Apache 2.0](public/licenses/GroomLab-LICENSE.txt) and [notice and modifications](public/licenses/GroomLab-NOTICE.txt) |
-| AnyHair solver in `public/hair-solver/`, plus `alembicExport.ts` and `types.ts` in `src/hair-studio/` | [Apache 2.0](public/hair-solver/LICENSE) and [baitouwuya notice](public/hair-solver/NOTICE.txt) |
+| [AnyHair v1.3.0](https://github.com/baitouwuya/any-hair/releases/tag/v1.3.0) solver in `public/hair-solver/`, plus `alembicExport.ts` and `types.ts` in `src/hair-studio/` | [Apache 2.0](public/hair-solver/LICENSE) and [baitouwuya notice](public/hair-solver/NOTICE.txt) |
 | MediaPipe Tasks Vision and browser WebAssembly dependencies | [MediaPipe](public/licenses/MediaPipe.txt) and [native dependencies](public/licenses/Native-Web.txt) |
 | Scattering in `src/precision/` | [Separable SSS](public/licenses/SeparableSSS.txt) |
 | Bundled packages and fonts | [Dependency licenses](public/licenses/Dependencies.txt) |
@@ -25,6 +25,8 @@ The 22 makeup, lash and bite illustrations in `public/thumbs/features/` are Huma
 
 The Petite card in `public/thumbs/bodies/petite.webp` and the Neutral and Sora 05 cards in `public/thumbs/faces/` are flattened still images rendered from Humanoit presets. The artwork exclusion above applies. The images contain no editable rig, character model or source maps. See the [publisher terms for rendered images](https://www.unrealengine.com/eula/content).
 
+The Evan starter card in `public/thumbs/bodies/evan.webp` is an original illustration made from drawn shapes. The four short hairstyles are original procedural designs. Neither uses a packaged character mesh, hair archive or photograph.
+
 The two Anime cards in `public/thumbs/bodies/anime.webp` and `public/thumbs/faces/anime.webp` are original Humanoit artwork. They combine the standalone procedural Anime head with drawn shapes. No packaged character model, hairstyle archive, reference photograph or project thumbnail is embedded in either image. The artwork exclusion above applies.
 
 ## Local inputs
@@ -33,7 +35,7 @@ The editor checks the loaded character profile and relevant attachments before e
 
 | Package or input | License or notice |
 | --- | --- |
-| Humanoit Starter v6 | Built-in Humanoit recipes for the Petite and Anime bodies, Neutral and Anime faces, hands, feet, clothing and After Hours looks. Character data, the optional Shadow Blonde package and fabric maps remain separate. |
+| Humanoit Starter v7 | Built-in Humanoit recipes for the Petite, Anime and Evan bodies, Neutral and Anime faces, hands, feet, clothing and After Hours looks. Character data, the optional Shadow Blonde package and fabric maps remain separate. |
 | Silver jewelry v1 | Included procedural accessory recipes and editor previews. The reference photograph and character data are excluded. User-created packages retain their own terms. |
 | Lexi v1 | Humanoit face controls, portrait and appearance maps. See [content terms](public/licenses/index.html#library). |
 | Sora 05 v1 | Humanoit face controls and appearance maps, including generated lip detail. No reference photographs, preview, project or character mesh. See [content terms](public/licenses/index.html#library). |

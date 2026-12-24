@@ -33,7 +33,7 @@
     "build:web": "vite build --mode web",
     "preview:web": "node scripts/start-editor.mjs --preview",
     "test": "node --test --test-concurrency=6 'tests/**/*.test.mjs'",
-    "test:public": "node --test --test-concurrency=4 tests/platform/*.test.mjs tests/companion/package.test.mjs tests/app/licenses.test.mjs tests/hair-studio/lock-game.test.mjs tests/hair-studio/portrait-player.test.mjs tests/hair-studio/alembic-export.test.mjs tests/rig/optimize.test.mjs tests/rig/game.test.mjs",
+    "test:public": "node --test --test-concurrency=4 tests/platform/*.test.mjs tests/companion/package.test.mjs tests/app/licenses.test.mjs tests/app/head-scale.test.mjs tests/hair-studio/lock-game.test.mjs tests/hair-studio/portrait-player.test.mjs tests/hair-studio/alembic-export.test.mjs tests/rig/optimize.test.mjs tests/rig/game.test.mjs",
     "test:export": "node scripts/qa/exports.mjs",
     "test:web": "node scripts/qa/browser-start.mjs",
     "test:workspace": "node scripts/qa/workspace.mjs",

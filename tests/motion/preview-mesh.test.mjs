@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {previewInput} from '../../src/motion/preview-input.js'
+import {previewInput,setPreviewTake} from '../../src/motion/preview-input.js'
 import {previewBodyKey} from '../../src/motion/preview-store.js'
 import {topology} from '../../src/math/mesh.js'
 
-test('digit calibration reaches the motion worker, changes the cache key and excludes the import chart',async t=>{
+function scene(t){
   globalThis.document={baseURI:'http://localhost/'}
   t.after(()=>{delete globalThis.document})
   const vertices=new Float32Array(12),joints=new Float32Array(3),rotations=Float32Array.of(0,0,0,1)
@@ -15,6 +15,11 @@ test('digit calibration reaches the motion worker, changes the cache key and exc
   const model={positions:vertices,restPositions:vertices,rotations,restRotations:rotations,
     joints,restJoints:joints,head:{},rest:{}}
   const ctx={runtime:{root},model,s:{look:{},head:{},digits:{}}}
+  return ctx
+}
+
+test('digit calibration reaches the motion worker, changes the cache key and excludes the import chart',async t=>{
+  const ctx=scene(t),root=ctx.runtime.root,{triangles}=root
   const payload=()=>structuredClone(previewInput(ctx,'standard'))
   const input=payload()
   assert.deepEqual(input.body.triangles,triangles)
@@ -26,4 +31,35 @@ test('digit calibration reaches the motion worker, changes the cache key and exc
   delete root.edgeRotations
   assert(!('edgeRotations' in payload().body))
   assert.notEqual(await previewBodyKey(payload(),[]),key)
+})
+
+test('a static Take carries existing leg loads and toe locks, not a moving track',t=>{
+  const ctx=scene(t),{model}=ctx,vertices=model.positions
+  ctx.s.digits.left={calfResponse:60,calfStiffness:25}
+  ctx.s.digits.right={toeSpring:100}
+  model.springPose={right:{ringtoeIp:12}}
+  model.seated=true
+  model.kneeFold=[Float32Array.of(3,0,.002,0)]
+  model.footPressure=Float32Array.of(0,.8,0,0)
+  model.plantarRest=[{indices:Uint32Array.of(3),samples:Float32Array.of(0,.003,0)}]
+  const take=options=>{
+    const input=previewInput(ctx,'Take')
+    setPreviewTake(input,model,{physics:true,...options})
+    return structuredClone(input).model
+  }
+  const still=take()
+  for(const k of ['seated','kneeFold','footPressure','plantarRest','springPose']){
+    assert.deepEqual(still[k],model[k])
+    assert.equal(take({motion:vertices})[k],undefined)
+  }
+  assert.deepEqual(still.digits.left,ctx.s.digits.left)
+  assert.equal(take({physics:false}).kneeFold,undefined)
+  assert.equal(take({voice:true}).footPressure,undefined)
+  assert.equal(take({bytes:vertices}).plantarRest,undefined)
+  model.poseEuler=Float64Array.of(0,0,.3)
+  assert.equal(take({}).poseEuler,undefined)
+  ctx.s.digits.left.relax={enabled:true}
+  assert.deepEqual(take({}).poseEuler,model.poseEuler)
+  assert.equal(take({motion:vertices}).poseEuler,undefined)
+  assert.equal(take({physics:false}).poseEuler,undefined)
 })

@@ -8,6 +8,7 @@ const basename=z.string().min(1).max(80).refine(name=>name.trim()===name&&
   !extensions.test(name)&&!name.toLowerCase().endsWith('.glb')&&valid(name+'.humanoit'))
 const fileResult=z.strictObject({file:project})
 const preset=z.enum(['rigged','animation','game'])
+const hair=z.enum(['strands','shell','none']).optional(),cards=z.enum(['omit','solid']).optional()
 const textureSize=z.literal([512,1024,2048,4096])
 export const commands={
   humanoit_import_beard_fit:{
@@ -36,10 +37,14 @@ export const commands={
     outputSchema:fileResult.extend({status:z.enum(['queued','saved']).optional()})
   },
   humanoit_export:{
-    description:'Export a new GLB to the authorized Projects folder. Supply a name without extension. Animation requires a built rig. Review any terms in the editor. Uses current editor texture size and game bone names unless specified. boneNames applies to the game preset: mixamo writes mixamorig:Hips, plain writes mixamorigHips, godot and ue5 use those engines\' humanoid names.',
+    description:'Export a new GLB to the authorized Projects folder. Supply a name without extension. Animation requires a built rig. Review any terms in the editor. Uses current editor texture size and game bone names unless specified. boneNames applies to the game preset: mixamo writes mixamorig:Hips, plain writes mixamorigHips, godot and ue5 use those engines\' humanoid names. textures none writes the mesh, rig and shape keys with plain materials and no images. For game only, cards controls brow and lash geometry (omit or solid) and hair controls head hair (strands, shell or none). Leave both unset for the standard export. The shell follows the head joint.',
     inputSchema:z.strictObject({preset,name:basename.optional(),textureSize:textureSize.optional(),
+      textures:z.enum(['embedded','none']).optional(),hair,cards,
       boneNames:z.enum(boneNameIds).optional()}).refine(({preset,boneNames})=>!boneNames||preset==='game',
-      'boneNames requires the game preset.'),
-    outputSchema:z.strictObject({file:z.string().refine(validAsset),bytes:z.int().positive(),preset,textureSize})
+      'boneNames requires the game preset.').refine(({textures,textureSize})=>textures!=='none'||!textureSize,
+      'textureSize requires embedded textures.').refine(({preset,hair,cards})=>preset==='game'||!hair&&!cards,
+      'hair and cards require the game preset.'),
+    outputSchema:z.strictObject({file:z.string().refine(validAsset),bytes:z.int().positive(),preset,
+      textureSize:textureSize.optional(),textures:z.literal('none').optional(),hair,cards})
   }
 }

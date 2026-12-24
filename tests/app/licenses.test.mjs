@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {createHash} from 'node:crypto'
 import {notices,sameNotice} from '../../scripts/licenses.mjs'
 
 const read=file=>readFileSync(new URL('../../'+file,import.meta.url),'utf8')
@@ -16,6 +17,21 @@ test('generated notices match installed runtime packages and scoped license',()=
   const deps=read('public/licenses/Dependencies.txt')
   for(const pkg of Object.keys(JSON.parse(read('package.json')).dependencies)){
     assert.ok(deps.includes('\n'+pkg+' '),pkg)
+  }
+})
+
+test('AnyHair notices identify the actual shipped loaders, worker and WASM builds',()=>{
+  const notice=read('public/licenses/Native-Web.txt')
+  const solver=read('public/hair-solver/NOTICE.txt')
+  const revision=solver.match(/any-hair\/tree\/([0-9a-f]{40})\/web\/public\/wasm/)[1]
+  assert.ok(notice.includes('any-hair/tree/'+revision))
+  const paths=read('services/web-assets.txt').split(/\r?\n/).filter(p=>p.startsWith('hair-solver/')&&/\.(js|wasm)$/.test(p))
+  assert.equal(paths.length,5)
+  for(const path of paths){
+    const url=new URL('../../public/'+path,import.meta.url)
+    const bytes=path.endsWith('.js')?readFileSync(url,'utf8').replaceAll('\r\n','\n'):readFileSync(url)
+    const digest=createHash('sha256').update(bytes).digest('hex')
+    assert.ok(notice.includes(digest+'  '+path),path+' differs from Native-Web.txt')
   }
 })
 

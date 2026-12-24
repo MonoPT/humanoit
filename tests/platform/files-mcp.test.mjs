@@ -25,6 +25,25 @@ test('project tools only accept workspace filenames and supported GLB options',(
   assert(!accepts('export',{preset:'game',boneNames:'unity'}))
   assert(!accepts('export',{preset:'rigged',boneNames:'mixamo'}))
   for(const preset of ['rigged','animation','game'])assert(accepts('export',{preset,textureSize:512}))
+  for(const preset of ['rigged','animation','game'])for(const textures of ['embedded','none'])
+    assert(accepts('export',{preset,textures}))
+  assert(!accepts('export',{preset:'game',textures:'small'}))
+  assert(!accepts('export',{preset:'game',textures:'none',textureSize:512}))
+  assert(accepts('export',{preset:'game',textures:'embedded',textureSize:512}))
+  const {outputSchema}=commands.humanoit_export
+  for(const hair of ['strands','shell','none'])for(const cards of ['omit','solid']){
+    const options={preset:'game',hair,cards,textures:'none'}
+    assert(accepts('export',options))
+    assert(outputSchema.safeParse({...options,file:'a.glb',bytes:9}).success)
+  }
+  for(const preset of ['animation','rigged']){
+    assert(!accepts('export',{preset,hair:'shell'}))
+    assert(!accepts('export',{preset,cards:'solid'}))
+  }
+  assert(!accepts('export',{preset:'game',cards:'shell'}))
+  assert(!accepts('export',{preset:'game',hair:'solid'}))
+  assert(outputSchema.safeParse({file:'a.glb',bytes:9,preset:'game',textures:'none'}).success)
+  assert(outputSchema.safeParse({file:'a.glb',bytes:9,preset:'game',textureSize:512}).success)
 })
 test('project commands route only through the active editor and suppress unrelated metadata',async t=>{
   const options={signal:new AbortController().signal,progress:()=>{}}

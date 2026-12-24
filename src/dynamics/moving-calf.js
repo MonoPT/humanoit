@@ -40,13 +40,16 @@ function advance(leg,field,state,space,motion,index,stiffness){
   Object.assign(state.drive,result.drive)
 }
 
+export function volumeField(leg,padding=0){
+  if(leg.volumeField===undefined)leg.volumeField=calfSolid({...leg,padding})??null
+  return leg.volumeField
+}
+
 // Apply only the difference to the ordinary response: exchange its
 // broad radial shape and scalar glide for the fitted vector field.
 // Leave the artist's fine detail, pose and static contours untouched.
-export function applyCalfVolume(leg,state,space,p,motion,index,gain,padding,stiffness){
-  if(leg.volumeField===undefined)leg.volumeField=calfSolid({...leg,padding})??null
+export function applyCalfVolume(leg,state,space,p,motion,index,gain,stiffness){
   const field=leg.volumeField
-  if(!field)return
   if(!motion.undo&&motion.settings?.calfVolume&&(!motion.replay||!motion.previous?.[index]))
     advance(leg,field,state,space,motion,index,stiffness)
   if(state.drive.solid0==null)return

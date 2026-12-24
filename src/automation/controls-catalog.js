@@ -1,3 +1,4 @@
+import {poseJoints,poseLocked} from './pose.js'
 import {forgetEstimate} from '../app/fit-targets.js'
 import {sculptOffsets} from '../app/sculpt-offsets.js'
 import {proportions,editProportions} from '../epic/proportions.js'
@@ -173,26 +174,25 @@ export function controlCatalog(ctx,changes=[]){
       s.targets[id]??(m.creatorValues||m.values)[id],v=>{s.targets[id]=v;forgetEstimate(s,id)},!!(locked||ctx.fixed||c.diagnostic))
   }
   if(s.engine==='epic'){
-    const poseLocked=!!(locked||ctx.motion?.active||ctx.motion?.dynamic||ctx.motion?.loading||ctx.motion?.baking||ctx.supports?.size||s.poseOffsets)
+    const poseReadOnly=poseLocked(ctx)||!!s.poseOffsets
     // Base stance only. Joint rotations stay, so a fitted T keeps its corrections.
     add('pose','Stance',{id:'t',label:'Full-strength T stance (0 returns to relaxed)',min:0,max:1},
       +(s.pose==='t'&&(s.amount??100)===100),v=>{
         s.pose=v?'t':'relaxed'
         s.amount=100
-      },poseLocked)
-    for(const side of ['l','r'])for(const part of ['clavicle','upperarm','lowerarm','hand','thigh','calf','foot']){
-      const joint=part+'_'+side
-      const limb=['thigh','calf','foot'].includes(part)?'Leg':'Arm'
+      },poseReadOnly)
+    for(const [joint,group] of poseJoints){
+      if(b.jointNames&&!b.jointNames.includes(joint))continue
       for(const [axis,id] of ['x','y','z'].entries()){
         const value=s.angles?.[joint]?.[axis]??0
-        add('pose.'+joint,limb+' pose · '+side,{id,label:joint+' local '+id,unit:'°',step:.1,
-          min:Math.min(-90,value),max:Math.max(90,value)},value,v=>{
+        add('pose.'+joint,group,{id,label:joint+' local '+id,unit:'°',step:.1,
+          min:Math.min(-180,value),max:Math.max(180,value)},value,v=>{
           const angles=s.angles??={}
           const xyz=[...(angles[joint]??[0,0,0])]
           xyz[axis]=v
           if(xyz.some(Boolean))angles[joint]=xyz
           else delete angles[joint]
-        },poseLocked)
+        },poseReadOnly)
       }
     }
     if(!ctx.fixed){
@@ -361,7 +361,7 @@ function lookup(catalog,id){
   if(!entry)throw new CommandError('Unknown slider. List the current controls first.')
   return entry
 }
-export function setControls(ctx,changes){
+export function setControls(ctx,changes,{resetFit=false}={}){
   const catalog=controlCatalog(ctx,changes),seen=new Set(),writers=[]
   for(const {id,value,expected} of changes){
     const {info,write}=lookup(catalog,id)
@@ -380,7 +380,7 @@ export function setControls(ctx,changes){
     writers.push(()=>write(value))
   }
   const state=ctx.s
-  const resetFit=changes.some(({id})=>id.startsWith('identity.'))
+  resetFit||=changes.some(({id})=>id.startsWith('identity.'))
   const measure=resetFit||changes.some(({id})=>id.startsWith('body.'))
   ctx.edit(()=>{for(const write of writers)write()},'commit',{panel:true,measure,resetFit})
   // The editor restores a fresh state object on failed or rig-locked edits.

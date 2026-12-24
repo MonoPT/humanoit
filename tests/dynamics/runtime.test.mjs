@@ -5,6 +5,8 @@ import {rig} from '../../scripts/qa/shape.mjs'
 import {calculate,project} from '../../src/app/models.js'
 import {createDynamics,profile} from '../../src/dynamics/engine.js'
 import {openBake} from '../../src/dynamics/cache.js'
+import {animateIdentity} from '../../src/motion/frame.js'
+import {footTests} from '../../src/motion/foot-tests.js'
 
 const body=await rig(),state=project('asian'),model=calculate(body,state)
 const maxDiff=(a,b)=>a.reduce((m,x,i)=>Math.max(m,Math.abs(x-b[i])),0)
@@ -24,6 +26,26 @@ test('both feet carry load, toe joints move, authored geometry is preserved',()=
   assert.deepEqual(j,model.joints)
   assert.ok(sim.step(model,{lateral:85}).dynamics.loads[0]>1.7)
   assert.equal(profile({weight:900}).weight,300)
+})
+
+test('a changed face buffer does not apply sole compression twice',()=>{
+  const s=project('asian')
+  s.digits={left:{padResponse:100,padCompression:80,ankleFlex:-22,archFlex:12},right:{}}
+  const m=calculate(body,s)
+  assert.ok(m.plantarRest?.length)
+  const before=m.positions.slice(),raw=before.slice()
+  for(const {indices,samples} of m.plantarRest){
+    indices.forEach((k,i)=>raw.set(samples.subarray(i*3,i*3+3),k))
+  }
+  const once=createDynamics(body,m).step({...m,positions:raw,plantarRest:undefined},{})
+  const sim=createDynamics(body,m)
+  for(const positions of [m.positions,m.positions.slice()]){
+    sim.reset()
+    const frame=sim.step({...m,positions},{})
+    assert.equal(maxDiff(once.positions,frame.positions),0)
+    assert.equal(maxDiff(once.normals,frame.normals),0)
+    assert.deepEqual(positions,before)
+  }
 })
 
 test('flight, manual support and time-local load keys',()=>{
@@ -170,4 +192,37 @@ test('a held calf probe spends its depth once, releases and restores from the sa
     }
     if(i===28)assert.ok(Math.abs(depth)<.0002)
   }
+})
+
+test('a live body can defer its calf solve, but not a captured contact or a plain preview',()=>{
+  const s=project('asian')
+  s.dynamics={calfVolume:true,self:false}
+  Object.assign(s.digits.left,{calfResponse:100,calfDefinition:45,padResponse:85})
+  const m=calculate(body,s)
+  const clip={body:true,external:true,sampler:()=>()=>({}),bind:()=>(t,d)=>{
+    d[9*body.jointNames.indexOf('calf_l')+3]=.18*Math.sin(8*t)
+    d[1]=.01*Math.sin(12*t)
+  }}
+  const player=sample=>animateIdentity(body,m,s,sample,{faceTrack:false})
+  for(const toeSpring of [0,60]){
+    s.digits.left.toeSpring=toeSpring
+    const plain=player(clip),live=player(clip)
+    const a=createDynamics(body,m),b=createDynamics(body,m)
+    for(const [t,volume] of [[0,true],[.02,true],[.04,false],[.06,true]]){
+      s.dynamics.calfVolume=volume
+      const pose=plain.pose(t),source=live.forDynamics(t)
+      assert.equal(!!pose.calfMotion[0].volume,volume)
+      assert.ok(!source.calfMotion)
+      const base=a.step(pose,s.dynamics,{},t),f=b.step(source,s.dynamics,{},t)
+      assert.ok(!f.pendingLegs&&!f.calfMotion[1])
+      assert.equal(!!f.calfMotion[0].volume,volume)
+      assert.deepEqual(f.joints,base.joints)
+      assert.deepEqual(f.dynamics.loads,base.dynamics.loads)
+      assert.ok(maxDiff(f.positions,base.positions)<.000001)
+      assert.ok(maxDiff(f.normals,base.normals)<.0001)
+    }
+    assert.ok(live.pose(.06,true).calfMotion[0].volume)
+  }
+  const kneel=player(footTests.FootKneel).forDynamics(2,true)
+  assert.ok(kneel.footsie&&kneel.calfMotion[0].volume&&!kneel.pendingLegs)
 })

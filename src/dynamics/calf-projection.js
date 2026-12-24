@@ -87,11 +87,13 @@ function columns({nodes,cells},fit){
 // Integrate once. For a tet, eigenstrain e = s diag(.5,-1,.5):
 // elastic shear energy μV(1+8a)||sym ∇u-e||². Preserve the bilinear
 // product a*s including interactions of DIFFERENT regions in one tet.
-export function projectCalf(cage){
+export function projectCalf(cage,surfaceOnly=false){
   const fit=restTangent(cage)
   if(!fit)return
   const modes=columns(cage,fit)
   if(!modes?.length)return
+  // A recorded displacement needs the basis, not the dynamics operators.
+  if(surfaceOnly)return {n:modes.length,free:fit.free,modes}
   const {mass,free,rest}=fit
   const n=modes.length,matrix=()=>new Float64Array(n*n)
   const M=matrix(),passive=matrix(),B=new Float64Array(3*n)

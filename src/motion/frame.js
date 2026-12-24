@@ -45,7 +45,11 @@ export function animateIdentity(body,model,s,clip,{bodyTrack=true,faceTrack=true
   let frame,at,hasFace,faceTopology
   const relax=bodyMoves&&!capture&&!captureLocal&&airToes(body,model,s.digits)
   const physics=bodyMoves?softBodyMotion(body,model.rest):null
-  function pose(time,seek=false){
+  // Only for callers that always run the body solver. A capture's own
+  // contacts and the editor's retained pose must still see a complete leg.
+  function forDynamics(time,seek=false){return samplePose(time,seek,true)}
+  function pose(time,seek=false){return samplePose(time,seek,false)}
+  function samplePose(time,seek,defer){
     const keys=sample(time)
     const raw=face&&faceSample(keys?.raw,model.head.raw)
     if(expression&&raw)expression(raw,time,clip.length)
@@ -62,19 +66,26 @@ export function animateIdentity(body,model,s,clip,{bodyTrack=true,faceTrack=true
       physics?.apply(result,time,seek)
       // Optional, normalised contact cues, one per foot, separate from
       // support. Do not retain a cue on a reused poser buffer.
-      current={...model,...result,seated:!!seated,planted:clip.planted,rightToe:clip.rightToe,rest,restPositions:rest.positions,head:rest.head}
+      current={...model,...result,footPressure:result.footPressure,seated:!!seated,planted:clip.planted,rightToe:clip.rightToe,rest,restPositions:rest.positions,head:rest.head}
       if(keys.footImpacts)current.footImpacts=keys.footImpacts
       // Face playback can replace the head buffers every sample. The lower
       // leg fit belongs to the identity, not the current expression.
-      const calfMotion=applyLowerLeg(body,model.rest,current,s.digits,result.footLoads,
-        result.footPressure,{time,previous:seek?null:frame?.calfMotion,replay:!seek&&time===at,settings:s.dynamics})
-      if(calfMotion)current.calfMotion=calfMotion
-      capture?.contact?.(current)
-      current.kneeFold=finishKnees(body,model.rest,current,s.digits)
+      if(defer&&!capture&&!captureLocal&&!current.footsie&&!current.baked){
+        current.pendingLegs=true
+      }else{
+        const calfMotion=applyLowerLeg(body,model.rest,current,s.digits,result.footLoads,
+          result.footPressure,{time,previous:seek?null:frame?.calfMotion,replay:!seek&&time===at,settings:s.dynamics})
+        if(calfMotion)current.calfMotion=calfMotion
+        capture?.contact?.(current)
+        current.kneeFold=finishKnees(body,model.rest,current,s.digits)
+      }
       if(keys.stance!=null)current.stance=keys.stance
       if(keys.pupil!=null)current.pupil=keys.pupil
     }else current=surface?{...model,...surface}:model
-    if(current!==model){
+    // Nothing before the body solve will read the full surface here.
+    // Toe relaxation, on the other hand, needs the actual posed normals.
+    if(current.pendingLegs&&!relax)current.normals=null
+    else if(current!==model){
       const faceOnly=!bodyMoves&&s.look?.faceFidelity===true&&current.positions instanceof Float32Array&&shades.length>3*HEAD
       if(faceOnly&&faceTopology===body.triangles)faceNormals(current.positions,body.triangles,shades)
       else normals(current.positions,body.triangles,shades)
@@ -133,5 +144,5 @@ export function animateIdentity(body,model,s,clip,{bodyTrack=true,faceTrack=true
       project.head.expression={};project.head.rawExpression=raw
     }
   }
-  return {pose,apply,physics,get time(){return at},get model(){return frame},get channels(){return d}}
+  return {pose,forDynamics,apply,physics,get time(){return at},get model(){return frame},get channels(){return d}}
 }

@@ -2,6 +2,7 @@ import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {toes} from '../extremities/controls.js'
 import {inspectionSurface} from '../extremities/foot-inspection.js'
+import {replayFit} from './calf-replay.js'
 import {lowerLegMaterials} from './lower-leg-material.js'
 
 export const tissueColors={bone:0xe3d4b8,muscle:0xcc6152,tendon:0x98c6d4,pad:0xefab43,skin:0xe6b8a5}
@@ -12,7 +13,7 @@ function heat(color,x){
   return t<.5?color.lerpColors(cool,warm,t*2):color.lerpColors(warm,hot,2*t-1)
 }
 
-export function footTissueScene(viewport,body,state,pick){
+export function footTissueScene(viewport,body,state,pick,refresh){
   const renderer=new T.WebGLRenderer({antialias:true,alpha:true})
   renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.6))
   renderer.localClippingEnabled=true
@@ -65,7 +66,9 @@ export function footTissueScene(viewport,body,state,pick){
     m.geometry.dispose()
     m.material.dispose()
   }
+  const fit=refresh&&replayFit(()=>{if(state.mode==='lift')refresh()})
   function clear(){
+    fit?.cancel()
     for(const obj of parts)remove(obj)
     parts.length=0
     pivots.visible=false
@@ -117,14 +120,16 @@ export function footTissueScene(viewport,body,state,pick){
     m.geometry.computeVertexNormals()
     m.geometry.computeBoundingSphere()
   }
-  function update(frame,displayed,digits){
+  function update(frame,displayed,digits,skinOnly){
     if(!anatomy)return
     surfaceFrame=frame
     controls=digits
     skin.update(displayed)
     upload(mesh)
-    anatomy.update({...frame,positions:displayed},digits)
-    for(const obj of parts)upload(obj)
+    if(!skinOnly){
+      anatomy.update({...frame,positions:displayed},digits)
+      for(const obj of parts)upload(obj)
+    }else if(!ready)for(const obj of parts)obj.visible=false
     bounds.setFromArray(skin.positions)
     footBounds.makeEmpty()
     for(const j of skin.foot)footBounds.expandByPoint(sample.fromArray(skin.positions,j*3))
@@ -140,6 +145,16 @@ export function footTissueScene(viewport,body,state,pick){
       ready=true
       focus(state.mode==='pressure'||state.mode==='ground'?'sole':'three')
     }
+  }
+  // One step of the deferred sleeve fit. True when nothing is left to do.
+  function settle(){
+    if(!anatomy?.settle)return true
+    if(!anatomy.settle())return false
+    for(const m of parts){
+      const {kind,layer}=m.userData.part
+      if(kind==='muscle'&&!layer)upload(m)
+    }
+    return true
   }
   function paint(){
     if(!ready)return
@@ -162,17 +177,19 @@ export function footTissueScene(viewport,body,state,pick){
     mesh.material.opacity=scalar?1:opacity/100
     mesh.material.depthWrite=scalar
     const color=mesh.geometry.attributes.color
-    const stats=mode==='lift'?anatomy.skinLift(surfaceFrame,controls,skin.map,skin.values):
+    const stats=mode==='lift'?anatomy.skinLift(surfaceFrame,controls,skin.map,skin.values,fit?.start):
       scalar?skin.measure(mode,surfaceFrame):null
-    if(!scalar)tint.setHex(tissueColors.skin)
+    const showValues=scalar&&!stats?.pending
+    if(!showValues)tint.setHex(tissueColors.skin)
     for(let i=0;i<color.count;i++){
-      if(scalar)heat(tint,skin.values[i])
+      if(showValues)heat(tint,skin.values[i])
       tint.toArray(color.array,i*3)
     }
     color.needsUpdate=true
     for(const m of parts){
       const part=m.userData.part,active=part===selected
       m.visible=mode!=='lift'&&(isolate?active:layers.has(part.kind))
+      if(mode==='lift')continue
       const mat=m.material
       mat.color.setHex(tissueColors[part.kind])
       tissues?.paint(mat,part,mode==='anatomy')
@@ -188,7 +205,10 @@ export function footTissueScene(viewport,body,state,pick){
         attr.needsUpdate=true
       }else if(mode==='contact')mat.color.setHex(0x58636b)
       if(mode==='activation')heat(mat.color,part.kind==='pad'?part.pressure:part.activation)
-      if(mode==='thickness'&&Number.isFinite(part.thickness))heat(mat.color,1-part.thickness/25)
+      if(mode==='thickness'){
+        if(Number.isFinite(part.thickness))heat(mat.color,1-part.thickness/25)
+        else if(anatomy.settle&&part.kind==='muscle')mat.color.setHex(0x58636b)
+      }
       mat.emissive.setHex(active?0x38595f:0)
     }
     draw()
@@ -217,7 +237,8 @@ export function footTissueScene(viewport,body,state,pick){
     tissues?.dispose()
     pivots.dispose()
     renderer.dispose()
+    renderer.forceContextLoss()
     canvas.remove()
   }
-  return {set,update,paint,focus,clear,dispose}
+  return {set,update,settle,paint,focus,clear,dispose}
 }

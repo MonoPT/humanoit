@@ -1,3 +1,4 @@
+import {fittedHeadScale} from './scale.js'
 import {mirrorVertex,motionMirror} from './symmetry.js'
 import {surfaceCoordinate} from '../epic/bind.js'
 import {migrateEye} from './eye-migration.js'
@@ -371,7 +372,7 @@ export async function loadHead(data,options={}){
       if(simulate)volume.deform(rest,p.subarray(0,HEAD*3),expr)
       const part=(lo,hi)=>p.subarray(3*lo,hi===undefined?p.length:3*hi)
       const dentition=dentalSettings(settings,dentalField)
-      cached={brows:settings.anatomy,scale:clamp(Number(settings.scale??1),.75,1.3),anchor:part(0,HEAD),teeth:part(HEAD,LEFT),eyeLeft:part(LEFT,RIGHT),eyeRight:part(RIGHT,LIDS),
+      cached={brows:settings.anatomy,scale:fittedHeadScale(settings.scale),anchor:part(0,HEAD),teeth:part(HEAD,LEFT),eyeLeft:part(LEFT,RIGHT),eyeRight:part(RIGHT,LIDS),
         dentition:{...dentition,closedFrame},lashes:part(LIDS),lashStyle:settings.lashes??'default',inspectTeeth,raw,layout}
       if(settings.faceFidelity===true){
         cached.faceFidelity=true
