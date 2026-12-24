@@ -2,29 +2,65 @@ import {membrane,tissueElement} from './tissue-mesh.js'
 
 export const rowStart=(i,width)=>(i+1)*(width-1) // diagonal at (i+1)*width-1
 
+function factorRow(a,i,width,row,lo){
+  // Three adjacent sums share one read of the current row. Subtract
+  // in scalar order, then finish the 3 × 3 corner from left to right.
+  let j=lo
+  for(;j+2<i;j+=3){
+    const A=rowStart(j,width),B=A+width-1,C=B+width-1
+    let p=a[row+j],q=a[row+j+1],r=a[row+j+2]
+    for(let k=lo;k<j;k++){
+      const x=a[row+k]
+      p-=x*a[A+k];q-=x*a[B+k];r-=x*a[C+k]
+    }
+    a[row+j]=p*a[A+j]
+    a[row+j+1]=(q-a[row+j]*a[B+j])*a[B+j+1]
+    a[row+j+2]=(r-a[row+j]*a[C+j]-a[row+j+1]*a[C+j+1])*a[C+j+2]
+  }
+  // The tail includes the diagonal pivot.
+  for(;j<=i;j++){
+    const other=rowStart(j,width)
+    let v=a[row+j]
+    for(let k=lo;k<j;k++)v-=a[row+k]*a[other+k]
+    if(i===j){
+      if(!(v>0))return false
+      a[row+i]=1/Math.sqrt(v)
+    }else a[row+j]=v*a[other+j]
+  }
+  return true
+}
+
 // Cholesky on the lower band. Nodes in a ring connect only to that ring
 // and the next. Solve all right-hand sides with one factorisation.
 export function solve(a,n,width,columns,factored=false){
+  // The calf loads are independent. Keep scalar substitution for
+  // callers passing repeated columns or views of the same buffer.
+  const rhs=Array.from(columns)
+  const groups=new Set(rhs.map(b=>b.buffer??b)).size===rhs.length?rhs.length:0
   for(let i=0;i<n;i++){
     const row=rowStart(i,width),lo=Math.max(0,i-width+1)
-    if(!factored)for(let j=lo;j<=i;j++){
-      const other=rowStart(j,width)
-      let v=a[row+j]
-      for(let k=lo;k<j;k++)v-=a[row+k]*a[other+k]
-      if(i===j){
-        if(!(v>0))return false
-        a[row+i]=1/Math.sqrt(v)
-      }else a[row+j]=v*a[other+j]
+    if(!factored&&!factorRow(a,i,width,row,lo))return false
+    let col=0
+    const inv=a[row+i]
+    for(;col+2<groups;col+=3){
+      const b=rhs[col],c=rhs[col+1],d=rhs[col+2]
+      let p=b[i],q=c[i],r=d[i]
+      for(let j=lo;j<i;j++){
+        const x=a[row+j]
+        p-=x*b[j];q-=x*c[j];r-=x*d[j]
+      }
+      b[i]=p*inv;c[i]=q*inv;d[i]=r*inv
     }
-    for(const b of columns){
+    for(;col<rhs.length;col++){
+      const b=rhs[col]
       let v=b[i]
       for(let j=lo;j<i;j++)v-=a[row+j]*b[j]
-      b[i]=v*a[row+i]
+      b[i]=v*inv
     }
   }
   for(let i=n-1;i>=0;i--){
     const row=rowStart(i,width),lo=Math.max(0,i-width+1)
-    for(const b of columns){
+    for(const b of rhs){
       const v=b[i]*=a[row+i]
       for(let j=lo;j<i;j++)b[j]-=a[row+j]*v
     }
