@@ -41,7 +41,7 @@ function pivots(leg,rest,bindings){
 function distance(rows,t,x,z){
   const y=clamp(100*t,0,98),j=Math.min(97,Math.floor(y))
   const a=rows[j].cover,b=rows[j+1].cover,n=a.length
-  const u=(Math.atan2(z,x)/tau+1)*n,k=Math.floor(u),i=k%n,l=(k+1)%n
+  const u=(Math.atan2(z,x)/tau+1)*n,k=Math.floor(u),i=k<n?k:k-n,l=i===n-1?0:i+1
   const d=mix(mix(a[i],a[l],u-k),mix(b[i],b[l],u-k),y-j)
   return Number.isFinite(d)?d:0
 }
