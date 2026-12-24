@@ -25,6 +25,8 @@ The 22 makeup, lash and bite illustrations in `public/thumbs/features/` are Huma
 
 The Petite card in `public/thumbs/bodies/petite.webp` and the Neutral and Sora 05 cards in `public/thumbs/faces/` are flattened still images rendered from Humanoit presets. The artwork exclusion above applies. The images contain no editable rig, character model or source maps. See the [publisher terms for rendered images](https://www.unrealengine.com/eula/content).
 
+The Evan starter card in `public/thumbs/bodies/evan.webp` is an original illustration made from drawn shapes. The four short hairstyles are original procedural designs. Neither uses a packaged character mesh, hair archive or photograph.
+
 The two Anime cards in `public/thumbs/bodies/anime.webp` and `public/thumbs/faces/anime.webp` are original Humanoit artwork. They combine the standalone procedural Anime head with drawn shapes. No packaged character model, hairstyle archive, reference photograph or project thumbnail is embedded in either image. The artwork exclusion above applies.
 
 ## Local inputs
@@ -33,7 +35,7 @@ The editor checks the loaded character profile and relevant attachments before e
 
 | Package or input | License or notice |
 | --- | --- |
-| Humanoit Starter v6 | Built-in Humanoit recipes for the Petite and Anime bodies, Neutral and Anime faces, hands, feet, clothing and After Hours looks. Character data, the optional Shadow Blonde package and fabric maps remain separate. |
+| Humanoit Starter v7 | Built-in Humanoit recipes for the Petite, Anime and Evan bodies, Neutral and Anime faces, hands, feet, clothing and After Hours looks. Character data, the optional Shadow Blonde package and fabric maps remain separate. |
 | Silver jewelry v1 | Included procedural accessory recipes and editor previews. The reference photograph and character data are excluded. User-created packages retain their own terms. |
 | Lexi v1 | Humanoit face controls, portrait and appearance maps. See [content terms](public/licenses/index.html#library). |
 | Sora 05 v1 | Humanoit face controls and appearance maps, including generated lip detail. No reference photographs, preview, project or character mesh. See [content terms](public/licenses/index.html#library). |

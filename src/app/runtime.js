@@ -57,6 +57,7 @@ export function stateFor(id,engine,library,prev){
   if(prev?.look)copyPreviewStyle(state.look,prev.look)
   if(body?.face)setFaceIdentity(state,body.face,body.recommendedFill)
   else applyRecommendedFill(state.look,body?.recommendedFill)
+  if(body?.faceValues)Object.assign(state.head.values,body.faceValues)
   return state
 }
 

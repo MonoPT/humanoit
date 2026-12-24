@@ -1,5 +1,6 @@
 import {alignFlow} from './line-field.js'
 import * as T from 'three'
+import {shortCuts,shortCut} from './short-cuts.js'
 import {cascade} from './cascade.js'
 import {random,smooth} from '../portrait/surface.js'
 import {hairline} from '../portrait/scalp.js'
@@ -8,13 +9,15 @@ import {refinementRows,validRefinement,refineFollowers} from './lock-refine.js'
 export const N=24, stride=N*3, guides=480
 // Scalp solves store the surface first and the residual fill last.
 export const surfaceCount=count=>Math.floor(count*.65)
-export const cuts={silk:'Silk',bob:'Bob',waves:'Waves',coils:'Curls',tail:'Ponytail',braid:'Braid',cascade:'Cascade',lob:'Layered lob'}
+export const cuts={silk:'Silk',bob:'Bob',waves:'Waves',coils:'Curls',tail:'Ponytail',braid:'Braid',cascade:'Cascade',lob:'Layered lob',...shortCuts}
 export const knownCut=cut=>Object.hasOwn(cuts,cut)||cut==='custom'
 export const regions=['All','Fringe','Sides','Back']
 const {sin,cos,PI,abs,max,min}=Math
 export function settings(cut='waves'){
+  const short=Object.hasOwn(shortCuts,cut)
   return {cut,coverage:100,renderMode:'hybrid',density:cut==='cascade'?8000:12000,width:cut==='cascade'?132:100,length:100,volume:0,part:0,curl:0,clump:35,frizz:cut==='cascade'?7:14,
-    gloss:cut==='cascade'?36:45,roots:32,tips:15,stiffness:53,damping:16,friction:100,wind:0,hold:cut==='cascade'?41:cut==='braid'?60:cut==='tail'?55:20,edits:[],zones:{}}
+    gloss:cut==='cascade'?36:45,roots:32,tips:15,stiffness:53,damping:16,friction:100,wind:0,hold:cut==='cascade'?41:cut==='braid'?60:cut==='tail'?55:20,edits:[],zones:{},
+    ...short&&{density:20000,width:cut==='buzz'?176:cut==='crew'?156:132,renderMode:'strands',hold:86,gloss:cut==='slickBack'?58:cut==='crew'?15:28,frizz:2,clump:8,roots:16,tips:5}}
 }
 export const validLockGroupName=name=>typeof name==='string'&&name.length>0&&name.length<=64&&
   name.trim()===name&&!/[\x00-\x1f\x7f]/.test(name)
@@ -166,6 +169,11 @@ function gatherOverCrown(src,start,curve,depth,azimuth){
 // A guide is a bundle. Children have deterministic individual offsets along its length.
 export function preset(cut){
   if(!Object.hasOwn(cuts,cut))throw Error('Unknown hair preset.')
+  if(Object.hasOwn(shortCuts,cut)){
+    const base=shortCut(cut,guides,N)
+    base.links=linkFibers(base.src,base.fibers)
+    return base
+  }
   if(cut==='cascade')return cascade(guides,N)
   const src=new Float32Array(guides*stride),rng=random(20261213)
   for(let i=0;i<guides;i++){
@@ -600,7 +608,7 @@ export function style(base,s,roots){
       for(let d=0;d<3;d++){
         const a=p+3*l+d
         const point=base.strandOnly&&length===1?src[k+d]:src[a]+(src[a+3]-src[a])*mix
-        out[k+d]=point+(roots[3*i+d]-src[p+d])*(1-smooth(0,.29,t))
+        out[k+d]=point+(roots[3*i+d]-src[p+d])*(base.short?1:1-smooth(0,.29,t))
       }
       const r=opts.curl*.00022*smooth(0,.44,t),b=opts.volume*.00039*smooth(0,.2,t)
       out[k]+=b*side+sin(phase+u*16)*r+opts.part*.00045*sin(PI*t)**2*(1-u)
@@ -624,7 +632,7 @@ export function style(base,s,roots){
 // The same generator feeds the viewport, card bake and Alembic.
 export function children(base,styled,s,count=s.density){
   const {src,fibers,links}=base,n=src.length/stride
-  const authored=base.strandOnly
+  const authored=base.strandOnly||base.short
   const follow=!authored&&fibers&&s.fit?.follow,combed=!authored&&fibers&&s.fit?.comb
   const layer=follow?fillLayer(fibers,!!base.widths):null
   const paths=layer?.out??fibers
@@ -663,14 +671,14 @@ export function children(base,styled,s,count=s.density){
       const lock=base.cut==='cascade'?smooth(0,.15,t)*(1-.55*smooth(.77,1,t)):1
       const r=(1-s.clump*.009*t)*(.48+.52*smooth(0,.3,t))*lock
       const f=(narrow?.000055:.00012)*s.frizz*(t+.24)*fly
-      const rootBlend=1-smooth(0,.29,t)
+      const rootBlend=base.short?1:1-smooth(0,.29,t)
       for(let d=0;d<3;d++){
         let v=styled.out[l+d]
         if(fibers){
           const original=paths[id*stride+j*3+d],off=original-src[l+d]
           const snap=(base.fiberRoots?.[id*3+d]??fibers[id*stride+d])-fibers[id*stride+d]
           const guideSnap=styled.out[p+d]-src[p+d]
-          if(base.strandOnly){
+          if(authored){
             // Subtract the projected guide at the same precision as style().
             // Transfer only the edit, then apply the follower's own binding.
             const projected=Math.fround(src[l+d]+guideSnap*rootBlend)
