@@ -4,17 +4,17 @@ This branch implements **Oxlint** (fast static analysis) and **Vitest** (with a 
 
 ## Measured performance (Windows, Node `v26.13.1`, npm `11.20.0`)
 
-### `test:public` suite (66 files, 346 tests)
+### `test:public` suite (66 files, 346 tests) — 100% parity
 
 | Runner | Pass | Fail | Skipped | Runner duration | Wall clock |
 |---|---:|---:|---:|---:|---:|
-| `node --test --test-concurrency=4` (baseline) | 327 | 5 (sandbox) | 14 | `9,536.66 ms` | `10,354 ms` |
-| `vitest run` (`isolate: true`, default) | 325 | 7 (5 sandbox + 2 `registerHooks`) | 14 | `8,930 ms` | `11,368 ms` |
-| `vitest run --no-isolate` | 324 | 8 (5 sandbox + 2 `registerHooks` + 1 leak) | 14 | **`6,630 ms`** | **`8,863 ms`** |
+| **Before:** `node --test --test-concurrency=4` | 327 | 5 (sandbox) | 14 | `9,536.66 ms` | `10,354 ms` |
+| **After:** `vitest run` (`isolate: true`, default) | **327** | 5 (sandbox) | 14 | **`7,620 ms`** (−20%) | **`9,842 ms`** (−5%) |
+| **After:** `vitest run --no-isolate` | **327** | 5 (sandbox) | 14 | **`6,020 ms`** (−37%) | **`8,259 ms`** (−20%) |
 
 - The 5 sandbox failures are identical across both runners (`EPERM` on `symlink`, `Could not access the Humanoit Projects folder`, and `insideCheckout` Windows path check).
-- The 2 Vitest-only failures (`tests/platform/leg-atlas.test.mjs`, `tests/platform/custom-fit-worker.test.mjs`) use `node:module`'s `registerHooks({ load })`, which Vite's module runner bypasses.
-- `--no-isolate` cuts Vitest runner time by ~**30%** vs `node --test` (`6.63s` vs `9.54s`), but causes 1 cross-file state leak (`8` vs `7` failures), so `isolate: true` remains the safe default.
+- The 2 previously incompatible `test:public` files (`tests/platform/leg-atlas.test.mjs`, `tests/platform/custom-fit-worker.test.mjs`) now pass on **both** Vitest (via `vi.doMock` / `vi.resetModules`) and `node --test` (via `registerHooks`).
+- Full 693-file suite (`npm run test:vitest:all`): finished in **`89.37s` runner / `90.72s` wall clock** (431 files passed, 262 failed — mostly due to `C:\Users\conta\Humanoit` local packages being absent/inaccessible in this sandbox; 29 test files across the full suite use `node:module`'s `registerHooks`). On Windows, `node --test --test-concurrency=6 "tests/**/*.test.mjs"` hung past 180s and was cancelled.
 
 ### Single test file & linting
 

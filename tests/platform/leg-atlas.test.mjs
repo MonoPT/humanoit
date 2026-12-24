@@ -16,13 +16,29 @@ test('Calf loads the direct feature with an empty inventory and can retry after 
   const pin=files[managed.lowerLeg.key],saved={...pin}
   pin.bytes=bytes.length
   pin.sha256=createHash('sha256').update(bytes).digest('hex')
-  const hooks=registerHooks({load(url,context,next){
-    const result=next(url,context)
-    if(/\/platform\/(host|library-cache)\.js$/.test(url))
-      return {...result,source:"import.meta.env={MODE:'web',HUMANOIT_WEB_LIBRARY:true};\n"+result.source}
-    return result
-  }})
-  t.after(()=>{hooks.deregister();Object.assign(pin,saved)})
+  let cleanupHooks=()=>{}
+  if(process.env.VITEST){
+    const {vi}=await import('vitest')
+    vi.resetModules()
+    vi.doMock('../../services/pack-files.json',()=>({default:files}))
+    vi.doMock('../../src/platform/host.js',async importOriginal=>({...await importOriginal(),web:true}))
+    vi.doMock('../../src/platform/library-cache.js',async importOriginal=>({...await importOriginal(),directLibrary:true}))
+    cleanupHooks=()=>{
+      vi.doUnmock('../../services/pack-files.json')
+      vi.doUnmock('../../src/platform/host.js')
+      vi.doUnmock('../../src/platform/library-cache.js')
+      vi.resetModules()
+    }
+  }else{
+    const hooks=registerHooks({load(url,context,next){
+      const result=next(url,context)
+      if(/\/platform\/(host|library-cache)\.js$/.test(url))
+        return {...result,source:"import.meta.env={MODE:'web',HUMANOIT_WEB_LIBRARY:true};\n"+result.source}
+      return result
+    }})
+    cleanupHooks=()=>hooks.deregister()
+  }
+  t.after(()=>{cleanupHooks();Object.assign(pin,saved)})
   const path='library/'+pin.sha256
   let reply
   const requests=t.mock.method(globalThis,'fetch',async()=>reply?new Response(reply):new Response(null,{status:404}))
