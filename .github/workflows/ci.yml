@@ -23,6 +23,8 @@ jobs:
       - run: npm ci
       - run: npm run licenses:check
       - run: npm run packages:audit -- --source-only
+      - run: npm run lint
+      - run: npm run test:vitest
       - run: npm run test:public
       - run: npm run build:web
       - run: npm run packages:audit

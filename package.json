@@ -37,6 +37,10 @@
     "test:export": "node scripts/qa/exports.mjs",
     "test:web": "node scripts/qa/browser-start.mjs",
     "test:workspace": "node scripts/qa/workspace.mjs",
+    "test:vitest": "vitest run",
+    "test:watch": "vitest",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
     "setup:cloth": "sh scripts/cloth-bake/setup.sh"
   },
   "dependencies": {
@@ -65,9 +69,11 @@
     "@modelcontextprotocol/sdk": "1.32.2",
     "aws4fetch": "1.0.20",
     "esbuild": "0.28.2",
+    "oxlint": "^1.99.0",
     "playwright-core": "1.66.0",
     "rollup": "4.70.2",
     "vite": "7.3.8",
+    "vitest": "^5.1.2",
     "ws": "8.23.2"
   }
 }
