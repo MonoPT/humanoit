@@ -1,5 +1,4 @@
 import {stepper} from './nixie/stepper.js'
-import {resolveTypedSliderValue,sliderHardBounds} from './slider-value.js'
 import {createElement,BriefcaseBusiness,History,Menu,Coffee,Heart,Lock,LoaderCircle,ExternalLink,Clock,Scissors,Square,UserRound,PersonStanding,ScanFace,Move3D,Hand,Footprints,Shirt,Orbit,Undo2,Redo2,FilePlus2,FolderOpen,Save,Download,ChevronDown,ChevronUp,ChevronLeft,ChevronRight,SlidersHorizontal,Check,Pin,PinOff,Search,Plus,Minus,Maximize,Scan,Rotate3D,RotateCcw,Box,Sun,Grid3X3,Camera,Bone,CircleHelp,Eye,EyeOff,Trash2,X,Upload,FileText,Ellipsis,Layers,ScanLine,Library,Folder,Palette,VenetianMask,Ruler,Move,Axis3D,Combine,Blend,MousePointer2,Keyboard,TriangleAlert,ArrowUpRight,Sparkles,Copy,Columns2,PanelLeft,PanelRight,LockKeyhole,LockKeyholeOpen,Globe,ZoomIn,ZoomOut,Focus,Frame,Activity,FlipHorizontal2,Link2,Unlink,MoveHorizontal,Monitor,Split,Play,Pause,Notebook,Brush,Smile,Info,Waypoints,CircleDot,FileDown,FileUp,Component,Moon,SwatchBook,Settings,Image,ArrowRightLeft,SwitchCamera,RefreshCw,Archive,FileBox,FileJson2,FileSpreadsheet,BookOpen,Expand,Minimize2,Maximize2} from 'lucide'
 const icons={BriefcaseBusiness,History,Menu,Coffee,Heart,Lock,LoaderCircle,ExternalLink,Clock,Scissors,Square,UserRound,PersonStanding,ScanFace,Move3D,Hand,Footprints,Shirt,Orbit,Undo2,Redo2,FilePlus2,FolderOpen,Save,Download,ChevronDown,ChevronUp,ChevronLeft,ChevronRight,SlidersHorizontal,Check,Pin,PinOff,Search,Plus,Minus,Maximize,Scan,Rotate3D,RotateCcw,Box,Sun,Grid3X3,Camera,Bone,CircleHelp,Eye,EyeOff,Trash2,X,Upload,FileText,Ellipsis,Layers,ScanLine,Library,Folder,Palette,VenetianMask,Ruler,Move,Axis3D,Combine,Blend,MousePointer2,Keyboard,TriangleAlert,ArrowUpRight,Sparkles,Copy,Columns2,PanelLeft,PanelRight,LockKeyhole,LockKeyholeOpen,Globe,ZoomIn,ZoomOut,Focus,Frame,Activity,FlipHorizontal2,Link2,Unlink,MoveHorizontal,Monitor,Split,Play,Pause,Notebook,Brush,Smile,Info,Waypoints,CircleDot,FileDown,FileUp,Component,Moon,SwatchBook,Settings,Image,ArrowRightLeft,SwitchCamera,RefreshCw,Archive,FileBox,FileJson2,FileSpreadsheet,BookOpen,Expand,Minimize2,Maximize2}
 export const $=(query,root=document)=>root.querySelector(query)
@@ -88,7 +87,7 @@ export function slider(ctx,c,read,write,extra={}){
   const unitText=span('u',unit)
   const actual=span('actual')
   const box=extra.readonly?div('readout',value,unitText):stepper(track,value,unitText,accessible,
-    d=>stepBy(d*step),c.unitsPerPixel)
+    d=>send(round(+track.value+d*step,6),'commit'),c.unitsPerPixel)
   // Read the checkpoint on demand so Save also updates mounted controls.
   // A paired field may have two different saved values behind one number.
   const reset=!extra.readonly&&extra.saved&&ctx.origin?tool('RotateCcw','Reset '+accessible,()=>{
@@ -144,51 +143,15 @@ export function slider(ctx,c,read,write,extra={}){
       for(const b of box.querySelectorAll('button'))b.disabled=track.disabled
     }
   }
-  // Dragging always stays inside the normal range. Only a typed value the
-  // user confirmed (or stepping from an already confirmed value) may pass
-  // allowOutOfRange, and even then the hard bound applies.
-  function send(v,phase,allowOutOfRange=false){
+  function send(v,phase){
     if(!Number.isFinite(v))return refresh()
-    const hard=allowOutOfRange?sliderHardBounds({...c,min,max}):{hardMin:min,hardMax:max}
-    const x=clamp(v,hard.hardMin,hard.hardMax)
+    const x=clamp(v,min,max)
     // Chrome serializes range.value with fewer significant digits than
     // range.min/max. Keep the exact engine endpoint when the thumb hits it.
-    const e=Number.EPSILON*64*Math.max(Math.abs(hard.hardMin),Math.abs(hard.hardMax),1)
-    const z=x-hard.hardMin<=e?hard.hardMin:hard.hardMax-x<=e?hard.hardMax
-      :extra.continuous?x:clamp(round(step*Math.round(x/step),6),hard.hardMin,hard.hardMax)
+    const e=Number.EPSILON*64*Math.max(Math.abs(min),Math.abs(max),1)
+    const z=x-min<=e?min:max-x<=e?max:extra.continuous?x:clamp(round(step*Math.round(x/step),6),min,max)
     write(z,phase)
     refresh()
-  }
-  // The range thumb parks at the endpoint for an out-of-range value, so
-  // stepping must start from the actual value, not the thumb position.
-  function stepBy(delta){
-    const current=read()
-    const outside=Number.isFinite(current)&&(current<min||current>max)
-    send(round((outside?current:+track.value)+delta,6),'commit',outside)
-  }
-  function confirmOutOfRange(resolved,entered){
-    const scale=extra.factor?.()||1
-    const suffix=extra.unit?.()??unit
-    const show=v=>fmt(v*scale,decimals)+suffix
-    const cappedNote=resolved.capped
-      ?' Values are capped at '+show(resolved.value<resolved.limit?resolved.hardMin:resolved.hardMax)
-        +', so '+show(resolved.value)+' will be used instead of '+show(entered)+'.'
-      :''
-    const text=accessible+' is normally '+show(min)+' to '+show(max)+'. You entered '
-      +show(entered)+', outside that range.'+cappedNote
-      +' Extreme proportions can distort the mesh and clothing fit.'
-    if(typeof ctx.modal!=='function')
-      return Promise.resolve(window.confirm(text+'\n\nUse '+show(resolved.value)
-        +' instead of the limit '+show(resolved.limit)+'?'))
-    return new Promise(resolve=>{
-      let settled=false
-      const settle=ok=>{if(!settled){settled=true;resolve(ok)}}
-      const {dialog,main,close}=ctx.modal('Value outside the slider range',{onDismiss:()=>settle(false)})
-      dialog.addEventListener('close',()=>settle(false))
-      main.append(info(text),div('modal-bottom',
-        button('Use limit '+show(resolved.limit),()=>{settle(false);close()},'','secondary'),
-        button('Use '+show(resolved.value),()=>{settle(true);close()},'','primary')))
-    })
   }
   if(!extra.readonly){
     track.oninput=()=>{moving=true;send(+track.value,'drag')}
@@ -203,7 +166,7 @@ export function slider(ctx,c,read,write,extra={}){
       const direction=['ArrowUp','ArrowRight'].includes(e.key)?1:['ArrowLeft','ArrowDown'].includes(e.key)?-1:0
       if(!direction)return
       e.preventDefault()
-      stepBy(direction*step*(e.shiftKey?10:1))
+      send(round(+track.value+direction*step*(e.shiftKey?10:1),6),'commit')
     }
     if(reset)name.ondblclick=()=>reset.click()
     value.onfocus=()=>{typing=true;value.select()}
@@ -216,20 +179,12 @@ export function slider(ctx,c,read,write,extra={}){
         value.value=fmt(+value.value+step*d*(e.shiftKey?10:1),decimals)
       }
     }
-    value.onblur=async()=>{
+    value.onblur=()=>{
       const original=fmt(read()*(extra.factor?.()||1),decimals)
       const proposed=value.value
       typing=false
-      if(proposed===''||original===proposed)return refresh()
-      const entered=+proposed/(extra.factor?.()||1)
-      const resolved=resolveTypedSliderValue(entered,{...c,min,max},
-        {step,continuous:extra.continuous})
-      if(!resolved)return refresh()
-      if(!resolved.outOfRange)return send(entered,'commit')
-      // Confirming keeps the exaggerated value (up to the hard cap);
-      // cancelling or dismissing falls back to the slider limit.
-      if(await confirmOutOfRange(resolved,entered))send(resolved.value,'commit',true)
-      else send(resolved.limit,'commit')
+      if(proposed!==''&&original!==proposed)send(+proposed/(extra.factor?.()||1),'commit')
+      else refresh()
     }
   }
   if(extra.hover){
