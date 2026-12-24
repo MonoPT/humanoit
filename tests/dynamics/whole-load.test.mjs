@@ -177,3 +177,64 @@ test('vertical impulses close with irregular timesteps, loss of stance and a lon
     previous=s
   }
 })
+
+test('a staggered landing accepts a reachable pressure centre rather than alternating feet',()=>{
+  const soles=feet()
+  for(const cell of soles[0].patches)cell.z+=.16
+  soles[1].floor=.006
+  for(const cell of soles[1].patches){cell.z-=.16;cell.y=soles[1].floor}
+  const body=bodyMomentum(rig().sample(),0,{})
+  // Prescribe a feasible compression and reconstruct its force and
+  // moment directly. The inverse must recover both despite the height step.
+  for(const slope of [-.031,-.03,-.029]){
+    let force=0,x=0,z=0
+    for(const {patches} of soles)for(const p of patches){
+      const mm=1000*Math.max(0,.008+slope*(p.z-.075)-p.y)
+      const f=2.35*p.k*mm**1.5*(1+(mm/(p.id<4?9:p.id<7?6:5))**4)
+      force+=f;x+=p.x*f;z+=p.z*f
+    }
+    body.force=[0,force,0]
+    body.moment=[body.centre[2]*force-z,0,x-body.centre[0]*force]
+    const {cop,contacts,applied,residual}=groundSupport(body,soles,[1,1],.6)
+    near(applied.force[1],force)
+    near(cop[0],x/force,.000002);near(cop[2],z/force,.000002)
+    assert.ok(Math.hypot(...residual.moment)<.000002*force)
+    for(const pads of contacts){
+      assert.ok(pads.some(p=>p.normal>0))
+      for(const p of pads)assert.ok(p.normal>=0)
+    }
+  }
+})
+
+test('a single toe carries only the available wrench; a missing patch carries nothing',()=>{
+  const body=bodyMomentum(rig().sample(),0,{}),soles=feet()
+  const toe={x:.09,y:0,z:.2,id:11,k:.055}
+  soles[0].patches=[toe]
+  for(const load of [1e-7,150,3200]){
+    body.force=[0,load,0]
+    const s=groundSupport(body,soles,[1,0],.6)
+    near(s.applied.force[1],load,load*1e-8)
+    match(s.cop,[toe.x,0,toe.z])
+    assert.ok(s.residual.moment.every(Number.isFinite))
+  }
+  toe.k=0
+  const free=groundSupport(body,soles,[1,0],.6)
+  assert.equal(free.cop,undefined)
+  match(free.residual.force,body.force)
+})
+
+test('a remote target cannot leave rejected trial forces on the pads',()=>{
+  const soles=feet(),body=bodyMomentum(rig().sample(),0,{})
+  soles[1].floor=.006
+  for(const p of soles[1].patches)p.y+=soles[1].floor
+  for(const load of [1e-7,1e-3,1,700])for(const contact of [[1,1e-6],[1e-6,1]]){
+    body.force=[0,load,0]
+    body.moment=[-load,0,2*load]
+    const {contacts,cop,applied,residual}=groundSupport(body,soles,contact,.6)
+    const pads=contacts.flat()
+    assert.ok(pads.every(p=>p.normal>=0&&Number.isFinite(p.sink)))
+    near(applied.force[1],load,load*1e-8)
+    for(const k of [0,2])near(cop[k],pads.reduce((s,p)=>s+p.normal*p.p[k],0)/load)
+    assert.ok(residual.moment[2]>load)
+  }
+})
