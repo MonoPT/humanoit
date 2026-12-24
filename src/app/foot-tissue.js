@@ -51,7 +51,8 @@ export function openFootTissue(ctx,leg=false){
   const title=leg?'Lower leg anatomy':'Foot anatomy'
   const state={leg,side:ctx.side==='right'?'right':'left',mode:'anatomy',opacity:21,axis:'',cut:50,
     layers:new Set(Object.keys(layers)),selected:null,isolate:false,pivots:false}
-  let scene,model,atlas,closed=false,revision=0,raf=0,settling=0,version=-1,previousSide=ctx.side
+  let scene,model,atlas,closed=false,revision=0,raf=0,version=-1,previousSide=ctx.side
+  let settling=0,needsFit=false
   const viewport=div('ft-viewport'),note=attr(div('ft-notice'),{role:'status'})
   const side=choose(leg?'Inspect leg':'Inspect foot',[['left','Left'],['right','Right']],state.side,load)
   const closeButton=tool('X','Close '+title.toLowerCase(),close)
@@ -147,10 +148,15 @@ export function openFootTissue(ctx,leg=false){
     const stats=scene.paint()
     scale.hidden=mode==='anatomy'
     const preview=mode==='thickness'?'Preview · gray pending fit · ':'Preview · pause to fit · '
-    // Skin response hides every internal part. Only a selected part's
-    // readout still depends on the final fit.
-    const pending=settling&&(mode!=='lift'||selected)
-    description.textContent=(pending?preview:'')+legend(mode,stats,leg)
+    // Keep a partial fit for this pose but don't run it behind an opaque
+    // skin map. Resume when a structure or its readout becomes visible.
+    if(needsFit&&(mode!=='lift'||selected)){
+      if(!settling)settling=setTimeout(settle,settleDelay)
+    }else if(settling){
+      clearTimeout(settling)
+      settling=0
+    }
+    description.textContent=(settling?preview:'')+legend(mode,stats,leg)
     if(selected){
       const drive=selected.kind==='pad'&&!leg?'Load '+percent(selected.pressure):
         selected.kind==='bone'?'':'Drive '+percent(selected.activation)
@@ -173,7 +179,8 @@ export function openFootTissue(ctx,leg=false){
     const displayed=pos.array.length===body.anchor.length?pos.array:frame.positions
     scene.update(frame,displayed,frame.digits??ctx.s.digits)
     clearTimeout(settling)
-    settling=model.settle?setTimeout(settle,settleDelay):0
+    settling=0
+    needsFit=!!model.settle
     refresh()
   }
   // Finish the exact fit once the pose has been still for a moment. Yield
@@ -185,6 +192,7 @@ export function openFootTissue(ctx,leg=false){
       else if(!scene.settle())settling=setTimeout(settle,0)
       else{
         settling=0
+        needsFit=false
         refresh()
       }
     }catch(error){
@@ -199,6 +207,7 @@ export function openFootTissue(ctx,leg=false){
     clearTimeout(settling)
     cancelAnimationFrame(raf)
     settling=raf=0
+    needsFit=false
     const selected=refit&&state.selected?.label
     state.side=id;state.selected=null
     if(!selected)state.isolate=false
