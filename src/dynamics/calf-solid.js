@@ -14,17 +14,19 @@ const dot=(a,b)=>{
 // One reduced 3D solve for contraction, apparent weight, pressure and
 // slip. The fitter owns immutable operators and scratch, NOT history.
 // Units m, kg, N, s; stress readouts use kPa.
-export function calfSolid(leg,{sides=14,rows=12}={}){
+export function calfSolid(leg,{sides=14,rows=12,surfaceOnly=false}={}){
   const cage=calfCage(leg,leg.padding??0,sides,rows,true)
-  const fit=projectCalf(cage)
+  const fit=projectCalf(cage,surfaceOnly)
   if(!fit)return
-  const {M,B,loads,passive,n}=fit
   const skin=calfSurface(leg,cage,fit)
   if(!skin)return
-  const material=calfMaterial(cage,fit)
-  const nonlinear=corrector(cage,fit,material)
   const keys=fit.modes.map((_,i)=>'solid'+i)
   const read=drive=>Float64Array.from(keys,k=>drive?.[k]??0)
+  const displace=drive=>skin.displace(read(drive),1)
+  if(surfaceOnly)return {displace}
+  const {M,B,loads,passive,n}=fit
+  const material=calfMaterial(cage,fit)
+  const nonlinear=corrector(cage,fit,material)
   const empty=()=>new Float64Array(n)
   function solve({activation,strain,acceleration=[0,0,0],dt=0,previous,stiffness=1,
     damping=22,probe,iterations=1,reference}){
@@ -114,7 +116,6 @@ export function calfSolid(leg,{sides=14,rows=12}={}){
     if(reference)solution.unpressed={drive:reference.drive,velocity:reference.velocity}
     return solution
   }
-  const displace=drive=>skin.displace(read(drive),1)
   const inspect=drive=>material.inspect(read(drive),true)
   return {advance,displace,solve,inspect,cage,rest:fit.rest,n}
 }

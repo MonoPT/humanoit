@@ -580,6 +580,38 @@ test('moving internal sections push the native skin, conserve flux and match the
   assert.equal(leg.skinLift(frame,{},map,values).peak,0)
 })
 
+test('Skin response projects recorded calf volume even on a cold or superseded fit',()=>{
+  const {body,rest,frame}=fixture()
+  const padded=shapeCalves(body,rest,[null,{calfFat:48}])
+  const digits={left:{calfResponse:65},right:{calfResponse:80}},loads=[1,.7]
+  const motion={time:0,settings:{calfVolume:true}}
+  const both=applyLowerLeg(body,padded,structuredClone(frame),digits,loads,null,motion)
+  const previous=both.map(({drive})=>({drive:{...drive,out:.003,front:-.002},glide:.004,fullness:.5}))
+  const replay=structuredClone(frame)
+  replay.calfMotion=applyLowerLeg(body,padded,replay,digits,loads,null,{time:0,replay:true,previous})
+  const prior=structuredClone(replay),cold=structuredClone(padded)
+  const map=Int32Array.from({length:body.anchor.length/3},(_,i)=>i),values=new Float32Array(map.length)
+  const delta=new Vector3(),start=new Vector3()
+  for(const index of [0,1]){
+    assert.ok(previous[index].drive.solid0!=null)
+    const leg=lowerLeg(body,cold,index)
+    // The inspector may outlive the most recent binding to these positions.
+    if(index)lowerLeg(body,{...cold,joints:cold.joints.slice()},index)
+    const {out,front}=leg.sample(replay,loads).space
+    const {peak}=leg.skinLift(replay,digits,map,values)
+    let max=0
+    for(const {k,a,b} of leg.points){
+      delta.fromArray(replay.positions,k).sub(start.fromArray(frame.positions,k))
+      const mm=1000*Math.abs(a*delta.dot(out)+b*delta.dot(front))
+      max=Math.max(max,mm)
+      assert.ok(Math.abs(values[k/3]*4-mm)<.0001)
+    }
+    assert.ok(max>.1&&Math.abs(peak-max)<.0001)
+    assert.equal(leg.skinLift(replay,digits,map,values).peak,peak)
+  }
+  assert.deepEqual(replay,prior)
+})
+
 function crossings({positions,indices}){
   const geometry=new BufferGeometry()
   geometry.setAttribute('position',new BufferAttribute(positions,3))
