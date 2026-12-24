@@ -30,7 +30,7 @@ import {activePipeline} from '../studio/preview-pipelines.js'
 const dimensions=['Horizontal','Vertical','Depth']
 const axes=['Pitch','Yaw','Roll']
 // Older studio documents can still contain values outside the UI.
-const scaleControl={id:'scale',label:'Head scale',min:.8,max:1.3,step:.01,default:1,unit:'×'}
+const scaleControl={id:'scale',label:'Head scale',min:.8,max:1.3,step:.01,default:1,unit:'×',hardMin:.5,hardMax:2.5}
 const faceDelta={id:'detailScale',label:'Global delta',min:0,max:1,step:.01,default:1}
 const labelFor=v=>v.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/_/g,' ')
 const shape=s=>s.head

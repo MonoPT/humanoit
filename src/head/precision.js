@@ -144,7 +144,7 @@ export function storeLidTravel(db,anchor,close,patches,target,receiver){
 }
 
 export function bindLidTravel(db,eyes,state,settings){
-  const strength=clamp(settings.globalDelta??1,0,2)*clamp(settings.detailScale??1,0,2)*clamp(settings.scale??1,.75,1.3)
+  const strength=clamp(settings.globalDelta??1,0,2)*clamp(settings.detailScale??1,0,2)*clamp(settings.scale??1,.5,2.5)
   if(!strength)return
   for(const eye of ['eye_L','eye_R']){
     const index=db.byName[eye]?.index

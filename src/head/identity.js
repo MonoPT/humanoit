@@ -303,7 +303,7 @@ export function createIdentity(db,listing,finishDonor=shape=>({shape}),storeLids
 export function shapeDelta(db,state,settings){
   const strength=clamp(Number(settings.globalDelta??1),0,2)
   const detailScale=clamp(Number(settings.detailScale??1),0,2)
-  const headScale=clamp(Number(settings.scale??1),.75,1.3)
+  const headScale=clamp(Number(settings.scale??1),.5,2.5)
   const direct=db.regions&&(hasRegions(settings)||nativeIdentity(db,settings.preset)?.archive)
   const change=direct?db.regions.geometry(state,detailScale):projectRegions(db,state,detailScale,strength)
   if(direct&&strength!==1)for(let i=0;i<change.length;i++)change[i]*=strength
