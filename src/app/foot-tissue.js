@@ -10,11 +10,13 @@ import './foot-tissue.css'
 
 const layers={bone:'Bones',muscle:'Muscles',tendon:'Tendons',pad:'Pads'}
 const overlays={anatomy:'Anatomy',activation:'Activation',thickness:'Thickness',pressure:'Pressure',ground:'Floor distance',clearance:'Toe clearance'}
+const settleDelay=150 // ms without a new pose
 const inspectors=new WeakMap()
 const percent=x=>fmt(x*100,0)+'%'
 const mm=x=>fmt(x,1)+' mm'
 
 function legend(mode,stats,leg){
+  if(stats?.pending)return 'Preparing skin response…'
   if(mode==='lift')return stats.gain?'Radial displacement · 0 to 4+ mm · peak '+mm(stats.peak):
     'Turn up Muscle response on this leg to see the skin displacement'
   if(mode==='contact')return 'Calf · depth change vs rest · 0 to '+tissueShiftMm+'+ mm · gray: not modeled'
@@ -51,6 +53,7 @@ export function openFootTissue(ctx,leg=false){
   const state={leg,side:ctx.side==='right'?'right':'left',mode:'anatomy',opacity:21,axis:'',cut:50,
     layers:new Set(Object.keys(layers)),selected:null,isolate:false,pivots:false}
   let scene,model,atlas,closed=false,revision=0,raf=0,version=-1,previousSide=ctx.side
+  let settling=0,needsFit=false
   const viewport=div('ft-viewport'),note=attr(div('ft-notice'),{role:'status'})
   const side=choose(leg?'Inspect leg':'Inspect foot',[['left','Left'],['right','Right']],state.side,load)
   const closeButton=tool('X','Close '+title.toLowerCase(),close)
@@ -119,6 +122,7 @@ export function openFootTissue(ctx,leg=false){
     changed.disconnect()
     stage.onRender.delete(requestFrame)
     cancelAnimationFrame(raf)
+    clearTimeout(settling)
     scene?.dispose()
     panel.remove()
     inspectors.delete(ctx)
@@ -129,8 +133,16 @@ export function openFootTissue(ctx,leg=false){
     else state.isolate=false
     refresh()
   }
+  // The Skin response map needs no internal meshes unless the readout
+  // tracks a selected part. Bring them up to date before revealing either.
+  const onlySkin=()=>state.mode==='lift'&&!state.selected
+  let skinVersion
   function refresh(){
     if(!model)return
+    if(skinVersion!=null&&!onlySkin()){
+      cancelAnimationFrame(raf)
+      return render()
+    }
     const {selected,mode}=state
     for(const b of layerButtons.children)pressed(b,state.layers.has(b.dataset.kind))
     pressed(isolate,state.isolate)
@@ -144,7 +156,16 @@ export function openFootTissue(ctx,leg=false){
     skin.querySelector('input').disabled=state.isolate||surface
     const stats=scene.paint()
     scale.hidden=mode==='anatomy'
-    description.textContent=legend(mode,stats,leg)
+    const preview=mode==='thickness'?'Preview · gray pending fit · ':'Preview · pause to fit · '
+    // Keep a partial fit for this pose but don't run it behind an opaque
+    // skin map. Resume when a structure or its readout becomes visible.
+    if(needsFit&&(mode!=='lift'||selected)){
+      if(!settling)settling=setTimeout(settle,settleDelay)
+    }else if(settling){
+      clearTimeout(settling)
+      settling=0
+    }
+    description.textContent=(settling?preview:'')+legend(mode,stats,leg)
     if(selected){
       const drive=selected.kind==='pad'&&!leg?'Load '+percent(selected.pressure):
         selected.kind==='bone'?'':'Drive '+percent(selected.activation)
@@ -163,16 +184,45 @@ export function openFootTissue(ctx,leg=false){
     const frame=stage.model
     if(leg&&!model.current(frame.rest))return load(state.side,true)
     const pos=stage.figure.geometry.attributes.position
-    version=pos.version
     const displayed=pos.array.length===body.anchor.length?pos.array:frame.positions
+    if(onlySkin()){
+      skinVersion=pos.version
+      scene.update(frame,displayed,frame.digits??ctx.s.digits,true)
+      return refresh()
+    }
+    skinVersion=null
+    version=pos.version
     scene.update(frame,displayed,frame.digits??ctx.s.digits)
+    clearTimeout(settling)
+    settling=0
+    needsFit=!!model.settle
     refresh()
   }
+  // Finish the exact fit once the pose has been still for a moment. Yield
+  // between steps so that a new scrub or Play cancels the rest of it.
+  function settle(){
+    if(!model||closed||version!==stage.figure.geometry.attributes.position.version)return
+    try{
+      if(ctx.motion?.playing)settling=setTimeout(settle,settleDelay)
+      else if(!scene.settle())settling=setTimeout(settle,0)
+      else{
+        settling=0
+        needsFit=false
+        refresh()
+      }
+    }catch(error){
+      failed(error)
+    }
+  }
   function requestFrame(){
-    if(!raf&&model&&version!==stage.figure.geometry.attributes.position.version)raf=requestAnimationFrame(render)
+    if(!raf&&model&&(skinVersion??version)!==stage.figure.geometry.attributes.position.version)raf=requestAnimationFrame(render)
   }
   async function load(id,refit=false){
     const ticket=++revision
+    clearTimeout(settling)
+    cancelAnimationFrame(raf)
+    settling=raf=0
+    needsFit=false
     const selected=refit&&state.selected?.label
     state.side=id;state.selected=null
     if(!selected)state.isolate=false
@@ -210,7 +260,7 @@ export function openFootTissue(ctx,leg=false){
       else source.replaceChildren(leg?'Fitted atlas · relative drive, not measured force · ':'Estimated anatomy for animation · ',
         credit,' · © The Database Center for Life Science · CC BY 4.0')
       for(const b of layerButtons.children)b.hidden=!model.parts.some(p=>p.kind===b.dataset.kind)
-      scene??=footTissueScene(viewport,body,state,pick)
+      scene??=footTissueScene(viewport,body,state,pick,refresh)
       scene.set(model,refit)
       if(selected){
         state.selected=model.parts.find(p=>p.label===selected)
@@ -229,15 +279,20 @@ export function openFootTissue(ctx,leg=false){
       render()
     }catch(error){
       if(closed||ticket!==revision)return
-      scene?.clear();model=null
-      controls.hidden=cameras.hidden=footer.hidden=true
-      note.hidden=false
-      pivots.disabled=true
-      note.replaceChildren(span('',error.message))
-      if(!leg&&!import.meta.env?.HUMANOIT_WEB_LIBRARY)
-        note.append(button('Open Packages',()=>ctx.preferences('packages'),'Folder','secondary'))
-      note.append(button('Retry',()=>load(id),'RefreshCw','secondary'))
+      failed(error)
     }
+  }
+  function failed(error){
+    clearTimeout(settling)
+    settling=0
+    scene?.clear();model=null
+    controls.hidden=cameras.hidden=footer.hidden=true
+    note.hidden=false
+    pivots.disabled=true
+    note.replaceChildren(span('',error.message))
+    if(!leg&&!import.meta.env?.HUMANOIT_WEB_LIBRARY)
+      note.append(button('Open Packages',()=>ctx.preferences('packages'),'Folder','secondary'))
+    note.append(button('Retry',()=>load(state.side),'RefreshCw','secondary'))
   }
   ctx.dom.host.parentElement.append(panel)
   inspectors.set(ctx,{close,leg})

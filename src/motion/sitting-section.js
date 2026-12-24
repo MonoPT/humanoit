@@ -32,8 +32,9 @@ export async function sittingSection(input){
   const garments=items.slice().reverse(),encode=encodePreview()
   const bands=fittedBandKeys({items})
   const fps=clip.fps/stride
+  const sample=take?.physics&&!cached?actor.forDynamics:actor.pose
   function dress(time,reset){
-    const pose=actor.pose(time,reset)
+    const pose=sample(time,reset)
     const tools=cached?null:{...state.controls,...prepareContacts({items},layerFor,model),cuff,contactTime:time*1000}
     // The captured feet already contain their own support and pressure.
     // The standing stance pass would put them back on the floor.

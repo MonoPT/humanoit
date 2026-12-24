@@ -78,12 +78,17 @@ export async function exportGame(ctx,name,onGarments,options){
       const head=ctx.runtime.root.head
       sampled=sampleMixShapes(head,performanceSettings(state),mappedPoses(head),mix,shapes)
     }
-    ctx.stage.update(m,{...state.look,shade:'studio'},false)
-    return await withBakedHair(ctx,()=>glb(ctx.stage,name,ctx.resolution||2048,
-      {state,shapes:sampled?.shapes??shapes,gameMix:sampled?.model,game:options||true,lod:options?.lod,progress:step},{onGarments}))
+    const look={...state.look,shade:'studio'}
+    // Fit the real lash guides even when the viewport uses textured cards.
+    if(options?.cards==='solid'&&look.creatorLashes?.bEnableGrooms===false)look.creatorLashes={...look.creatorLashes,bEnableGrooms:true}
+    if(options?.cards)look.gameCards=options.cards
+    ctx.stage.update(m,look,false)
+    const write=()=>glb(ctx.stage,name,ctx.resolution||2048,
+      {state,shapes:sampled?.shapes??shapes,gameMix:sampled?.model,game:options||true,lod:options?.lod,progress:step},{onGarments,textures:options?.textures})
+    return await (options?.hair?write():withBakedHair(ctx,write))
   }finally{ctx.draw();ctx.repaint()}
 }
-export async function exportAnimation(ctx,name,onGarments,onNeutral){
+export async function exportAnimation(ctx,name,onGarments,onNeutral,{textures}={}){
   const s=ctx.snapshot()
   if(!s.rig)throw Error('Build a rig in Pose → Rigging first.')
   await checkRig(s,getAsset)
@@ -107,7 +112,7 @@ export async function exportAnimation(ctx,name,onGarments,onNeutral){
     ctx.stage.update(m,{...s.look,shade:'studio'},false)
     await onNeutral?.()
     return await withBakedHair(ctx,()=>glb(ctx.stage,name,ctx.resolution||2048,
-      {state,shapes:samples?.shapes??saved,poseGrid:samples?.grid,poseMix,motion,multi:s.rig.options?.multi,reel:s.rig.options?.reel,progress:step},{onGarments}))
+      {state,shapes:samples?.shapes??saved,poseGrid:samples?.grid,poseMix,motion,multi:s.rig.options?.multi,reel:s.rig.options?.reel,progress:step},{onGarments,textures}))
   }finally{ctx.draw();ctx.repaint()}
 }
 

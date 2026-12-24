@@ -1,6 +1,6 @@
 import {z} from 'zod'
 
-import {commands as controls} from './controls-protocol.js'
+import {commands as controls,variations} from './controls-protocol.js'
 import {commands as design} from './design-protocol.js'
 import {commands as files} from './files-protocol.js'
 import {commands as wizard} from './wizard-protocol.js'
@@ -31,6 +31,7 @@ function group(handler,entries){
   return Object.fromEntries(Object.entries(entries).map(([name,tool])=>[name,{...tool,handler}]))
 }
 export const commands={
+  ...group('variation',variations),
   ...group('controls',controls),...group('files',files),...group('fit',fit),...group('headfit',headfit),
   ...group('garmentMaps',garmentMaps),...group('garmentFit',garmentFit),
   ...group('garmentCapture',garmentCapture),...group('outfit',sewing),
@@ -64,12 +65,14 @@ export function wizardNeedsFiles(name,args){
 
 export function permission(name,args){
   if(Object.hasOwn(design,name))return 'files'
+  if(name==='humanoit_set_pose'&&args?.source)return 'files'
   if(name==='humanoit_inspect')return 'inspect'
   if(Object.hasOwn(sewing,name))return 'files'
   if(Object.hasOwn(garmentCapture,name)||Object.hasOwn(garmentFit,name))return 'capture'
   if(Object.hasOwn(wizard,name))return 'capture'
   if((name==='humanoit_read_pattern'||name==='humanoit_set_pattern')&&args?.id)return 'files'
   if(Object.hasOwn(groom,name)||Object.hasOwn(headfit,name))return 'files'
+  if(name==='humanoit_vary')return 'capture'
   if(name==='humanoit_paint_face_hair')return 'capture'
   if(name==='humanoit_check_garment_motion'||name==='humanoit_capture'||name==='humanoit_smooth_face'&&args?.point)return 'capture'
   if(Object.hasOwn(files,name)||Object.hasOwn(fit,name))return 'files'

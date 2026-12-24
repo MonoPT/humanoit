@@ -37,7 +37,8 @@ async function list(dir){
   for(const entry of await readdir(dir,{withFileTypes:true})){
     if(!entry.isFile()||!valid(entry.name))continue
     try{projects.push((await inspect(dir,entry.name)).row)}
-    catch(e){if(!['ENOENT','ELOOP'].includes(e.code))throw e}
+    // One file that is gone, locked or not readable must not hide the rest.
+    catch(e){if(!['ENOENT','ELOOP','EACCES','EPERM','EBUSY'].includes(e.code))throw e}
   }
   return projects.sort((a,b)=>b.updated-a.updated||a.file.localeCompare(b.file))
 }

@@ -19,8 +19,9 @@ import {normals,topology} from '../math/mesh.js'
 import {surfaceFlow} from '../character/surface-flow.js'
 
 import {asianPreset} from '../survey/asian.js'
+import {evan} from '../content/body-presets.js'
 import {designInputs} from './design.js'
-export const presets=Object.freeze(designInputs({asian:asianPreset}))
+export const presets=Object.freeze(designInputs({asian:asianPreset,evan:evan.measurements}))
 export {referenceAngles} from './stance.js'
 import {stanceSolver} from './stance.js'
 import {templates} from '../posing/templates.js'
@@ -141,8 +142,9 @@ export async function loadEpic(options={}){
     if(preview)preview.skin=out.skin
     poseTorso(data,rest,out,preview??options.posePreview)
     const seated=poseId==='sitting'&&(options.amount??1)>.99
-    applyLowerLeg(data,rest,seated?{...out,seated}:out,options.digits,out.footLoads)
-    out.kneeFold=finishKnees(data,rest,out,options.digits)
+    const legs=seated?{...out,seated}:out
+    applyLowerLeg(data,rest,legs,options.digits,out.footLoads)
+    out.kneeFold=finishKnees(data,rest,legs,options.digits)
     const n=normals(out.positions,data.triangles,normal)
     return {...out,seated,digits:options.digits,head:rest.head,normals:n,restPositions:rest.positions,restBodyPositions:contourRest.positions,restJoints:rest.joints,restRotations:rest.rotations,
       shinDefinition:shinGain(options.detail),creatorValues:base.values,creatorSamples:base.samples,values:rest.values,samples:rest.samples,stature:rest.stature,raw:rest.raw,globals:rest.globals,rest}

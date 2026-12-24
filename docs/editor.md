@@ -53,6 +53,8 @@ Choose **Full** below the viewport. Open **Viewport settings → Advanced → Fi
 
 The editor applies a preset’s recommended fill when you choose it. Change it at any time. Saved projects reopen with your choice. **Face → Shape → Save current** remembers the current fill with a personal face. **Clay**, **Wireframe** and **Rig** keep separate settings and remember the last fill for **Full**.
 
+For an exaggerated head, open **Face → Shape → Head parameters** and turn off **Limit head scale**. Drag **Head scale** or type a value from 0.5× to 2.5×. Enter `2` for double size. Turning the limit back on restores the 0.8× to 1.3× editing range and leaves the character unchanged.
+
 Use **Anime face rig** in the viewport settings to switch between the illustrated and standard head within Anime. The illustrated head and grouped hair are preview effects. **Export → Viewport image** captures the visible style. Mesh exports use the underlying character geometry and native head.
 
 ### Keep a gaze point while posing
@@ -179,6 +181,37 @@ Humanoit keeps up to 512 MiB of assembled standing previews and 160 MiB of nativ
 
 </details>
 
+### Sew sleeves around posed arms
+
+In **Clothing → Outfit → Pattern**, select a whole panel with **Edit** and change **Panel placement** to **Left arm** (`leftArm`) or **Right arm** (`rightArm`). These are the wearer's sides. Use a shirt, dress or custom cut. **Mirror** puts the copy on the opposite arm. The draft positions are in millimetres, with Y pointing down the page.
+
+- For a one-piece sleeve, put the shoulder at the middle of the top edge. Increasing Y follows the upper arm, elbow and wrist. X wraps around the arm once, with the midpoint on the outside. Sew the long edges in opposite directions under the arm. Matching heights on those edges let the sleeve narrow toward the cuff. **Rotation** turns the sleeve around the arm.
+- Keep the shoulder seams pinned and the cuffs free. Sew the front half of the cap to the front armhole and the back half to the back. In the [example pattern](shirt-sleeves.json), the wearer's left armhole is edge 3 on each torso panel and the right is edge 9. The sleeve top is split into edges 0 and 1. Check the directed spans before changing the cuts.
+- The origin defaults to the midpoint of the panel's X bounds and its smallest Y. Set `layout` to override it, or use **Across**, **Lift** and **Forward** for offsets in the scene. The shirt and dress blocks wrap around body sections. A custom front or back starts flat at an offset from the torso. With **Resize to body** off, zero ease and 100% length, a 100 mm draft interval is 100 mm in the flat cut. There is no fixed safe maximum width. Check seam matches, ease and body clearance in the actual pose.
+
+#### Try the example over MCP
+
+Start with a Petite character in a new project, hide other clothing layers, stop playback and exit Pattern. Connect an MCP client with editor control. Use the [local cloth solver](companion.md#optional-models-and-solvers) for **Bake drape**. The example below uses a client helper `call(name, args)` that returns each tool's structured result. For a chat client, give the assistant the [JSON pattern](shirt-sleeves.json) as the `pattern` argument.
+
+```js
+import pattern from './docs/shirt-sleeves.json' with {type:'json'}
+
+const {version} = await call('humanoit_read_pattern', {kind:'shirt'})
+const request = {version, pattern, name:'Sleeve placement example'}
+const preview = await call('humanoit_set_pattern', {...request, preview:true})
+console.log(preview.vertices, preview.meshBudget)
+const layer = await call('humanoit_set_pattern', request)
+const {id, job} = await call('humanoit_bake_garment', {id:layer.id, version:layer.version})
+let result
+do {
+  await new Promise(resolve => setTimeout(resolve, 1000))
+  result = await call('humanoit_garment_bake_status', {id, job})
+} while (result.status === 'baking')
+if (result.status !== 'baked' || !result.applied) throw Error(result.message || result.status)
+```
+
+Preview checks the draft and mesh budget. Inspect the baked armholes and underarms, adjust the cut and rebake after changing the pose. Save the project to keep the result.
+
 ## Transfer a pose to another body
 
 In **Pose → Preview → Transfer pose**, choose **Copy pose** on an editable static pose. Open another body in the same editor and choose **Fit to this body**. Undo restores the previous pose. The temporary clipboard lasts until you clear it or reload the page. It copies pose controls, not the source character's face, digit shape or wardrobe.
@@ -193,6 +226,7 @@ Use **Save As** to choose a project folder and keep an editable copy before buil
 - **A character with motion** — In **Pose → Rigging**, choose **Build rig**. Shape editing locks while the rig is attached. Choose **Portable · 4 weights** for standard Three.js playback. Under **GLB motion**, select a clip and set its range or choose **Use full clip**, then **Export animation rig**. Choose **Remove rig** to edit proportions again.
 - **Surface detail** — Choose **Export → Material maps** for face and body PNGs or **Face textures** for the face alone. **Surface model** exports OBJ geometry only.
 - **A character for a game engine** — Choose **Export → Game-ready GLB**, then follow the [material setup guide](game-engines.md) for eyes, skin and hair.
+- **A model without textures** — Set **GLB textures** to **None · Geometry only** in the Export dialog before you choose a GLB. For a statue, choose **Closed shell** for game hair and **Solid** for brows and lashes, then export a **Game-ready GLB**. See [geometry only](game-engines.md#geometry-only).
 - **A still image** — Frame the shot, choose the shading mode and click the camera icon above the viewport. **Export → Viewport image** produces the same PNG.
 
 An editable project can include local assets. Review the [component terms](../LICENSES.md) before sharing one.

@@ -4,7 +4,7 @@
 export function calfSurface({points,basis},cage,{modes,free,n}){
   const field=new Float64Array(3*n*points.length)
   const flux=new Float64Array(n),map=new Map()
-  const sites=points.map(cage.embed),den=new Float64Array(3*cage.nodes.length),sum=den.slice()
+  const sites=points.map(cage.embed),den=new Float64Array(3*free.length),sum=den.slice()
   const area=new Float64Array(points.length)
   let slope=0
   for(const [i,p] of points.entries()){

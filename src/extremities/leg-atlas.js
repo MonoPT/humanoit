@@ -1,13 +1,17 @@
 import {Quaternion,Vector3} from 'three'
 import {clamp,smooth} from '../math/mesh.js'
 import {lowerLeg} from './lower-leg.js'
+import {kneeArc,patellaTravel} from './knee-surface.js'
 import {coverField} from './lower-leg-anatomy.js'
 import {insertionSteps} from './lower-leg-contours.js'
 import {heelInsertion,legCover} from './leg-cover.js'
 import {calfLayers} from './calf-layers.js'
+import {bindKneeClearance} from './knee-clearance.js'
 import {muscleDrive} from './calf-fibres.js'
 import {calfSurface} from './calf-surface.js'
 import {achillesSurface} from './calf-achilles.js'
+import {seatFootTendons,seatCompartments} from './leg-corridors.js'
+import {bindSheaths} from './leg-sheaths.js'
 import {registerLeg} from './leg-registration.js'
 
 const tau=2*Math.PI
@@ -22,7 +26,7 @@ function pivots(leg,rest,bindings){
     const inv=new Quaternion().fromArray(rest.rotations,4*index).invert()
     const q=new Quaternion(),shift=new Vector3()
     ids.set(key,{q,shift,update(frame){
-      if(key==='patella')q.slerpQuaternions(ids.get('calf').q,ids.get('thigh').q,.48)
+      if(key==='patella')q.slerpQuaternions(ids.get('calf').q,ids.get('thigh').q,patellaTravel)
       else q.fromArray(frame.rotations,4*index).multiply(inv)
       shift.copy(anchor).applyQuaternion(q).negate()
       shift.x+=frame.joints[3*pivot]
@@ -39,9 +43,13 @@ function pivots(leg,rest,bindings){
 // A continuous polar field on the actual posed skin. Interpolate angular
 // samples across the seam and adjacent sections along the tibia.
 function distance(rows,t,x,z){
+  return sampleCover(rows,t,Math.atan2(z,x))
+}
+
+function sampleCover(rows,t,angle){
   const y=clamp(100*t,0,98),j=Math.min(97,Math.floor(y))
   const a=rows[j].cover,b=rows[j+1].cover,n=a.length
-  const u=(Math.atan2(z,x)/tau+1)*n,k=Math.floor(u),i=k%n,l=(k+1)%n
+  const u=(angle/tau+1)*n,k=Math.floor(u),i=k<n?k:k-n,l=i===n-1?0:i+1
   const d=mix(mix(a[i],a[l],u-k),mix(b[i],b[l],u-k),y-j)
   return Number.isFinite(d)?d:0
 }
@@ -62,16 +70,19 @@ export function bindLegAtlas(body,side,rest,atlas){
   cover.seat(bindings)
   // Digit tendons use the posed phalanges. Retain source order for selection.
   const ordered=bindings.slice().sort((a,b)=>Number(!a.bone)-Number(!b.bone))
-  for(const link of ordered)link.follow=cover.couple(link)
-  cover.dispose()
+  for(const link of ordered)if(link.bone)link.follow=cover.couple(link)
+  seatFootTendons(bindings,basis,map,cover.faces,interior)
+  for(const link of ordered)if(!link.bone)link.follow=cover.couple(link)
   const seatHeel=heelInsertion(bindings)
   const motion=pivots(leg,rest,bindings)
+  const separate=bindKneeClearance(bindings,basis,motion.ids)
   const rows=[]
   for(let i=-insertionSteps;i<=98;i++)rows[i]={section:section(i/100)}
   const field=coverField(body,new Map(Array.from({length:99+insertionSteps},(_,i)=>[i-insertionSteps,rows[i-insertionSteps]])),index)
   field(interior,basis)
   const solve=calfLayers(bindings,basis,rows,distance)
   const shells=[]
+  let calibrating=!!solve,carry,sheaths
   if(solve){
     // Solve from superficial to deep, then lay the exposed tendon over
     // soleus. This order must not depend on the source's selection order.
@@ -87,11 +98,17 @@ export function bindLegAtlas(body,side,rest,atlas){
     const cord=achillesSurface(bindings,!!index,basis,map,cover.faces)
     if(cord)install('achilles',cord)
   }
+  // Key the rest terms by their sample buffer. Refitting a muscle
+  // replaces that buffer; posed skin coverage still changes every frame.
+  const polar=new WeakMap()
   const buffer=new Vector3(),tmp=new Vector3()
-  for(const link of bindings){
+  for(const link of bindings)samplePoints(link)
+  function samplePoints(link){
     const {bind,part,local,bone}=link
-    if(bone)continue
+    if(bone)return
     const data=link.samples=new Float32Array(bind.length/3*7)
+    const fixed=new Float64Array(bind.length)
+    polar.set(data,fixed)
     const top=['medial','lateral','plantaris','popliteus'].includes(part.id)
     for(let i=0,j=0;i<bind.length;i+=3,j+=7){
       const t=local[i+1]/basis.length,[cx,cz]=section(t)
@@ -99,6 +116,10 @@ export function bindLegAtlas(body,side,rest,atlas){
       const skin=distance(rows,t,x,z)
       data[j]=t;data[j+1]=x/r;data[j+2]=z/r;data[j+3]=r
       data[j+4]=skin
+      // Use the rounded sample coordinates, as in the live path.
+      fixed[i]=Math.atan2(data[j+2],data[j+1])
+      fixed[i+1]=smooth(.04,.21,data[j])*smooth(.98,.855,data[j])
+      fixed[i+2]=data[j+4]>.002?clamp(data[j+3]/data[j+4],0,1):0
       data[j+5]=smooth(.14,-.055,t)
       data[j+6]=top?smooth(.845,1.036,t):0
     }
@@ -133,13 +154,13 @@ export function bindLegAtlas(body,side,rest,atlas){
   function update(frame){
     const sample=leg.sample(frame,frame.dynamics?.loads??frame.footLoads)
     const {space,support,delta}=sample
-    const state=frame.calfMotion?.[index],drive=state?.drive??sample.drive
+    const state=frame.calfMotion?.[index],slide=state?.glide??0
+    const drive=state?.drive?{...state.drive}:sample.drive
     const {up,out,front}=space
     motion.update(frame)
     // Roll around the distal femoral condyles rather than a zero-radius hinge.
     const angle=clamp(space.flexion-basis.flexion,0,Math.PI)
-    const deep=smooth(1.78,2.61,angle)
-    const radius=(.058-.023*deep)*basis.length
+    const {deep,radius,rise,outward}=kneeArc(angle,basis.length)
     const turn=tmp.copy(basis.up).applyQuaternion(thigh.q)
     const roll=radius*Math.sin(angle*.5)
     // Include a small glide across the plateau as the knee unlocks.
@@ -147,12 +168,13 @@ export function bindLegAtlas(body,side,rest,atlas){
     const glide=.09*radius*Math.sin(angle)*smooth(1.4,.45,angle)
     thigh.shift.addScaledVector(up,radius+glide).addScaledVector(turn,-radius)
       .addScaledVector(front,-roll*1.88).addScaledVector(out,.011*basis.length*deep)
-    motion.ids.get('patella').shift.addScaledVector(up,radius*(1-Math.cos(angle))*.29)
-      .addScaledVector(out,.013*basis.length*deep)
+    motion.ids.get('patella').shift.addScaledVector(up,rise).addScaledVector(out,outward)
     const skinPoints=leg.envelope(frame,space)
+    separate()
     field(skinPoints,space)
-    for(const {part,bind,bone,samples,follow} of ordered){
+    function pose({part,bind,bone,samples,follow},skinPoints){
       const {positions:p,key}=part,rig=bone?motion.ids.get(bone):calf
+      const fixed=polar.get(samples)
       const activity=part.activation=muscleDrive(drive,key,part.layer)
       if(part.id==='achilles')part.support=support
       if(key==='gastro'&&part.layer)part.excursion=1000*delta[part.layer]
@@ -165,15 +187,15 @@ export function bindLegAtlas(body,side,rest,atlas){
           if(distal>0)buffer.lerp(tmp.fromArray(bind,i).applyQuaternion(foot.q).add(foot.shift),distal)
           if(proximal>0)buffer.lerp(tmp.fromArray(bind,i).applyQuaternion(thigh.q).add(thigh.shift),proximal)
           if(t>.04&&t<.98&&neutral>.002){
-            const skin=distance(rows,t,a,b)
-            const ramp=smooth(.04,.21,t)*smooth(.98,.855,t)
-            const outer=clamp(r/neutral,0,1)
+            const skin=sampleCover(rows,t,fixed[i])
+            const ramp=fixed[i+1]
+            const outer=fixed[i+2]
             const follow=(skin-neutral)*outer*outer
             const bulge=activity*r*.054*outer
             const dr=ramp*(follow+bulge)
             const change=skin>.003?Math.min(dr,Math.max(-.014,skin-r-.001)*ramp):0
             buffer.addScaledVector(out,change*a).addScaledVector(front,change*b)
-            if(part.kind==='muscle')buffer.addScaledVector(up,ramp*outer*((state?.glide??0)+.003*drive.slide))
+            if(part.kind==='muscle')buffer.addScaledVector(up,ramp*outer*(slide+.003*drive.slide))
             if(skin>0&&t>.16&&t<.88)minimum=Math.min(minimum,skin-r-change)
           }
         }
@@ -184,7 +206,25 @@ export function bindLegAtlas(body,side,rest,atlas){
       if(part.id==='achilles')seatHeel?.(foot)
       if(!bone)contain(p,space,smooth(1.6,2.42,space.flexion-basis.flexion))
     }
-    solve?.(space,drive,state?.glide??0,smooth(1.6,2.42,angle),leg.fibres.update(drive,state?.glide))
+    for(const link of ordered)if(!sheaths||!link.shell||link.part.layer)pose(link,skinPoints)
+    solve?.(space,drive,slide,smooth(1.6,2.42,angle),leg.fibres.update(drive,state?.glide))
+    for(const shell of shells)shell.update(space,skinPoints)
+    if(calibrating){
+      // Primary surfaces and bones are now in place. Partial/open
+      // imports without viable sections retain the older point fit.
+      cover.measure()
+      sheaths=bindSheaths(bindings,basis,skinPoints,cover.faces,link=>{
+        link.follow=cover.couple(link)
+        samplePoints(link)
+        pose(link,skinPoints)
+      })
+      if(!sheaths)carry=seatCompartments(bindings,basis,map,cover.faces,interior)
+      calibrating=false
+    }else if(sheaths)sheaths.live(space,skinPoints,pose,cover.measure)
+    else{
+      carry?.(space)
+      cover.measure()
+    }
     for(const {part,shell} of bindings){
       if(shell)continue
       const p=part.positions
@@ -192,10 +232,12 @@ export function bindLegAtlas(body,side,rest,atlas){
       for(let k=1;k<p.length;k+=3)floor=Math.min(floor,p[k])
       part.ground=1000*floor
     }
-    for(const shell of shells)shell.update(space,skinPoints)
   }
   // Calibrate once on the actual rest frame, never on the first scrubbed pose.
   if(solve)update(rest)
+  cover.dispose()
+  // update() is the playback path. A complete atlas also exposes settle():
+  // advance one step at a time until true before checking volume/clearance.
   return {atlas:true,map,parts:bindings.map(link=>link.shell?.output??link.part),
-    current:leg.current,skinLift:leg.skinLift,update}
+    current:leg.current,skinLift:leg.skinLift,update,settle:sheaths?.settle}
 }

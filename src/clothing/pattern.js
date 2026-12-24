@@ -1,6 +1,7 @@
 // Pattern coordinates are millimetres in the drafting plane (+y down). An
 // outgoing edge owns its quadratic control, elastic and pinned-edge settings.
 // Sewing references parametric spans, never indices in the simulation mesh.
+import {armPanel} from './pattern-sleeve.js'
 import {trouserSettings} from './trousers.js'
 import {attachmentPoints,copyTacks,validateTacks} from './pattern-tacks.js'
 export {meshPattern} from './pattern-mesh.js'
@@ -164,6 +165,8 @@ export function validatePattern(pattern){
     if(!validId(panel?.id)||sizes.has(panel.id))bad('Each panel needs its own unique ID.')
     if(panel.spacing!==undefined&&(!Number.isFinite(panel.spacing)||panel.spacing<5||panel.spacing>100))
       bad('Panel particle distance must be 5–100 mm.')
+    if(armPanel(panel)&&(pattern.kind==='skirt'||pattern.trousers))
+      bad('Use a shirt, dress or custom pattern for arm placement.')
     const points=panel.points
     if(!Array.isArray(points)||points.length<3||points.length>256)bad('Use 3–256 points per panel.')
     const valid=n=>Number.isFinite(n)&&Math.abs(n)<=50000
@@ -224,7 +227,7 @@ export function normalizePattern(value,kind='skirt',strict=false){
   try{
     validatePattern(value)
     const panels=value.panels.map(p=>{
-      const panel={id:p.id,name:String(p.name||p.id).slice(0,96),placement:p.placement==='back'?'back':'front',
+      const panel={id:p.id,name:String(p.name||p.id).slice(0,96),placement:armPanel(p)||p.placement==='back'?p.placement:'front',
         grain:num(p.grain,0,-360,360),points:p.points.map(q=>{
           const v=point(q.x,q.y,q.cx,q.cy)
           if(q.pin)v.pin=true
@@ -263,6 +266,7 @@ export function normalizePattern(value,kind='skirt',strict=false){
 export function mirrorPanel(panel,id){
   const copy=structuredClone(panel),xs=copy.points.map(p=>p.x),axis=Math.min(...xs)+Math.max(...xs)
   copy.id=id;copy.name=(copy.name||panel.id)+' mirror'
+  if(armPanel(copy))copy.placement=panel.placement==='leftArm'?'rightArm':'leftArm'
   if(copy.layout)copy.layout.x=axis-copy.layout.x
   copy.grain=copy.grain?-copy.grain:0
   if(copy.offsetX)copy.offsetX=-copy.offsetX

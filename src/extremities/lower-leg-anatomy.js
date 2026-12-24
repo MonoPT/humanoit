@@ -107,10 +107,11 @@ export function coverField(body,levels,index){
     const k=3*triangles[i]
     if(sign*anchor[k]>0&&anchor[k+1]<.6)faces.push(k,3*triangles[i+1],3*triangles[i+2])
   }
+  const vertices=Uint32Array.from(new Set(faces))
   const local=new Float32Array(anchor.length)
   return function solve(p,{ankle,up,length,out,front}){
     for(const row of levels.values())row.cover.fill(Infinity)
-    for(const k of faces){
+    for(const k of vertices){
       v.fromArray(p,k).sub(ankle)
       local[k]=v.dot(out);local[k+1]=100*v.dot(up)/length;local[k+2]=v.dot(front)
     }

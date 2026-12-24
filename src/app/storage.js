@@ -465,7 +465,9 @@ async function digest(bytes){
   return Array.from(hash,n=>n.toString(16).padStart(2,'0')).join('')
 }
 export async function saveAsset(bytes,name,metadata={}){
-  const id=await digest(bytes)
+  return storeAsset(await digest(bytes),bytes,name,metadata)
+}
+async function storeAsset(id,bytes,name,metadata){
   await tx('assets','readwrite',t=>t.put(bytes,id))
   return {id,name:name.slice(0,144),...metadata}
 }
@@ -708,7 +710,7 @@ export async function readProject(bytes,library,{referencesOnly=false,faceOnly=f
       if(referencesOnly&&!referenceSlots.includes(slot))continue
       const asset=files['assets/'+item.id]
       if(!asset||await digest(asset)!==item.id)throw Error('A project attachment is incomplete')
-      await saveAsset(asset,item.name)
+      await storeAsset(item.id,asset,item.name)
     }
     if(web&&!referencesOnly&&s.engine==='epic')return prepareOlderProject(s,files,s.preset!==previous)
     return s

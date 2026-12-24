@@ -106,7 +106,10 @@ export function loadedCalf(next,load,last,space,basis,settings,stiffness){
   const poseDrive=next.drive,drive={...poseDrive}
   function effort(f,pose,range){
     const tension=unit(f.strain/.02)
-    const contraction=unit((1-f.ratio)/range)
+    f=f.belly??f
+    // Slack shortens the path, not the active muscle belly.
+    const slack=f.slack?f.slack/(f.slack+f.fibre):0
+    const contraction=unit((1-f.ratio)/(range+.48*slack))
     return .25*pose+.75*unit(contraction*(.35+.65*tension)+.18*tension)
   }
   drive.medial=effort(inner,poseDrive.gastro,.36)

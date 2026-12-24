@@ -77,7 +77,7 @@ test('a character cannot carry imported files or a publisher preset',()=>{
     change(state)
     assert.throws(()=>communityFile('characters',{name:'Mei',author:'Ana',data:state}),message)
   }
-  reject(s=>s.preset='ue:Cameron',/Petite, Anime or Neutral/)
+  reject(s=>s.preset='ue:Cameron',/Petite, Anime, Evan or Neutral/)
   reject(s=>s.engine='momentum',/MetaHuman project/)
   reject(s=>s.attachments.groom={id:'a'.repeat(64)},/groom/)
   reject(s=>s.prior=[1],/imported file/)

@@ -2,7 +2,8 @@
 // internal moment in plantar flexion. Ground moments are signed CCW.
 // Winter, Biomechanics and Motor Control of Human Movement, table 4.1.
 // Segment lengths: lateral malleolus to metatarsal II, knee to malleolus.
-import {clamp} from '../math/mesh.js'
+import {equilibrium,availability} from './series-fibre.js'
+import {clamp,smooth} from '../math/mesh.js'
 
 export function segments(mass,foot,shin){
   const link=(fraction,length,center,radius)=>({
@@ -71,61 +72,60 @@ export function ankleUnits(length,areaScale=1,offsets={}){
 
 // Length and moment arms are conjugate: r = -dL/dq. Use a monotone ankle
 // pulley and a wrapping path across the back of the knee for the two heads.
-function path(unit,q,knee){
+export function anklePath(unit,q,knee){
   const {posterior,biarticular,l0,width,scale}=unit
   const arm=scale*(posterior?.048+.013*q:-.033+.003*q)
   const ankle=scale*q*(posterior?.048+.0065*q:-.033+.0015*q)
-  const kneeArm=biarticular?.019*scale*Math.cos(.6*knee):0
-  const overKnee=biarticular?.019*scale*Math.sin(.6*knee)/.6:0
+  // Continue the sinusoidal wrap with its tangent exponential beyond
+  // 100 degrees. The posterior path must not become a knee extensor.
+  const u=.6*knee,edge=Math.PI/3
+  const tail=u>edge?Math.exp(-Math.sqrt(3)*(u-edge)):1
+  const kneeArm=biarticular?.019*scale*(u>edge?.5*tail:Math.cos(u)):0
+  const arc=u>edge?Math.sqrt(3)/2+(1-tail)/(2*Math.sqrt(3)):Math.sin(u)
+  const overKnee=biarticular?.019*scale*arc/.6:0
   const projection=Math.sqrt((1.075*l0)**2-width**2)-ankle-overKnee
   return {arm,kneeArm,projection}
-}
-
-// Hill-type contractile element in parallel with passive fibres and in
-// series with a tensile-only quadratic tendon. Solve for tendon extension
-// instead of dividing by activation (which may be zero). Constant fibre
-// thickness, bounded shortening speed. No force from a slack tendon.
-function equilibrium(u,p,a,previous,dt){
-  const {width,l0,tendon,max}=u
-  const limit=Math.max(0,p.projection)
-  let lo=0,hi=limit,fibre,speed,cos,active,passive,extension,tension
-  for(let j=0;j<23;j++){
-    extension=(lo+hi)/2
-    const along=limit-extension
-    fibre=Math.sqrt(along*along+width*width)
-    cos=along/fibre
-    const ratio=fibre/l0
-    speed=dt?(fibre-previous.fibre)/(dt*l0*10):0
-    const fv=speed<0?Math.max(0,1+speed)/(1-3*speed):1+.5*speed/(.1+speed)
-    active=a*Math.exp(-(((ratio-1)/.47)**2))*fv
-    passive=(Math.exp(4*Math.min(1,Math.max(0,ratio-1)/.6))-1)/(Math.exp(4)-1)
-    tension=(extension/(.049*tendon))**2
-    if(tension<(active+passive)*cos)lo=extension
-    else hi=extension
-  }
-  const force=max*tension
-  return {name:u.name,activation:a,force,active:max*active*cos,passive:max*passive*cos,
-    fibre,ratio:fibre/l0,velocity:speed*l0*10,
-    strain:extension/tendon,extension,energy:force*extension/3,
-    moment:p.arm*force,kneeMoment:p.kneeArm*force,arm:p.arm,
-    error:max*Math.abs(tension-(active+passive)*cos)}
 }
 
 // A common neural command to the plantar flexors, plus an antagonist.
 // Command can be prescribed (forward dynamics), or inferred by matching
 // the net ankle moment. Never silently assign residual torque to a tendon.
 export function solveAnkle(units,{angle,knee=0,moment=0,time,brace=0,command},last){
+  if(!Number.isFinite(angle+knee+moment+brace+(command??0)))throw RangeError('Invalid ankle input')
   const elapsed=time-last?.time,dt=elapsed>0&&elapsed<=.12?elapsed:0
-  const paths=units.map(u=>path(u,angle,knee))
   const base=clamp(brace,0,1)
+  const on=dt?1-Math.exp(-dt/.02):1,off=dt?1-Math.exp(-dt/.06):1
+  const paths=units.map((u,i)=>{
+    const p=anklePath(u,angle,knee)
+    // A slack belly can shorten voluntarily. For the inverse, admit
+    // heads with isometric capacity even if taking up slack takes more
+    // than one tick. Gating on just one tick prevents recruitment at
+    // high frame rates. Include any remaining transient pull as well.
+    let available=1
+    if(command==null&&u.posterior&&p.projection<.65*u.l0){
+      available=availability(u,p,1)
+      if(dt&&available<.006){
+        const f=last.fibres[i]
+        const max=f.activation+(1-f.activation)*on
+        available=Math.max(available,availability(u,p,max,f,dt))
+      }
+    }
+    p.engaged=smooth(0,.006,available)
+    p.reserve=smooth(0,1e-7,available)
+    return p
+  })
   function attempt(input){
+    // Increasing demand cannot reduce recruitment. Start with the
+    // effective heads; recruit any remaining pull near saturation.
+    const extra=smooth(.58,1,input)
     let torque=0,achilles=0,energy=0,kneeMoment=0
     const fibres=units.map((u,i)=>{
       const prev=last?.fibres[i]
       // Tonic antagonist activity; the posterior group must compensate
       // through the moment balance, not an equal activation floor.
-      const target=u.posterior?Math.max(0,input):base+(1-base)*Math.max(0,-input)
-      const a=dt?target+(prev.activation-target)*Math.exp(-dt/(target>prev.activation?.02:.06)):target
+      const strength=paths[i].engaged,cap=strength+(paths[i].reserve-strength)*extra
+      const target=u.posterior?cap*Math.max(0,input):base+(1-base)*Math.max(0,-input)
+      const a=dt?prev.activation+(target-prev.activation)*(target>prev.activation?on:off):target
       const fibre=equilibrium(u,paths[i],a,prev,dt)
       torque+=fibre.moment;kneeMoment+=fibre.kneeMoment
       if(u.posterior){achilles+=fibre.force;energy+=fibre.energy}
@@ -134,15 +134,42 @@ export function solveAnkle(units,{angle,knee=0,moment=0,time,brace=0,command},la
     return {time,angle,knee,input,torque,moment,residual:moment-torque,achilles,kneeMoment,energy,fibres}
   }
   if(command!=null)return attempt(clamp(command,-1,1))
-  let lo=-1,hi=1,result
-  for(let j=0;j<18;j++){
-    const x=(lo+hi)/2
-    result=attempt(x)
-    if(Math.abs(result.residual)<.001)break
-    if(result.residual>0)lo=x
-    else hi=x
+  // Near release even a maximal command can produce negligible force.
+  // The inverse cannot identify voluntary shortening there. Blend only
+  // the skin / volume cue, never the torque or the next equilibrium.
+  function finish(state){
+    state.fibres.forEach((f,i)=>{
+      if(!units[i].posterior||!f.activation)return
+      const cue=smooth(0,.049*.05,f.strain)
+      const prev=last?.fibres[i]
+      const old=prev?.belly?.confidence??(prev?.activation?1:cue)
+      const confidence=dt?old+(cue-old)*off:cue
+      if(confidence>.9999)return
+      const rest=equilibrium(units[i],paths[i],0,prev,dt)
+      const mix=(a,b)=>a+confidence*(b-a)
+      f.belly={confidence,activation:f.activation*confidence,
+        ratio:mix(rest.ratio,f.ratio),fibre:mix(rest.fibre,f.fibre),slack:mix(rest.slack,f.slack)}
+    })
+    return state
   }
-  return result
+  const zero=attempt(0)
+  if(Math.abs(zero.residual)<.0001)return finish(zero)
+  const sign=Math.sign(zero.residual)
+  let a=zero,b=attempt(sign),lo=0,hi=1
+  // At the speed limit a motor may need more than one interval
+  // before it pulls. Let it start unless every agonist is released.
+  if(Math.abs(b.torque-zero.torque)<1e-8&&
+    (!dt||!b.fibres.some((f,i)=>f.activation>zero.fibres[i].activation)))return finish(zero)
+  if(sign*b.residual>=0)return finish(b)
+  for(let j=0;j<28;j++){
+    const t=clamp(a.residual/(a.residual-b.residual),.16,.84)
+    const x=lo+t*(hi-lo)
+    const r=attempt(sign*x)
+    if(Math.abs(r.residual)<.0001)return finish(r)
+    if(sign*r.residual>0){a=r;lo=x}
+    else{b=r;hi=x}
+  }
+  return finish(Math.abs(a.residual)<Math.abs(b.residual)?a:b)
 }
 
 // Isolated plantar-flexion against a rotary load. Implicit angular step:

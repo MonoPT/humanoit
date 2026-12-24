@@ -50,11 +50,28 @@ Read `humanoit://clothing` and `humanoit://clothing-materials` before assigning 
 3. Have an independent critic compare approved views against the worn result before reading maker notes. Record actual findings via `apparelVerdict`. Visible differences mean **REWORK**. Missing proof means **UNVERIFIED**. Correct the miss, renew stale evidence and repeat. Require distinct critic, maker and lead PASS records in that order. The lead must reopen every affected crop and close all outstanding revisions with `correction` and `closes`. Only then request normal review.
 4. Only the user may choose **Accept as shown** on a draft. Preserve exceptions through the outfit and Result. A save check verifies persistence alone. Never turn a draft decision into a quality pass.
 
+## Pose a character before baking a garment
+
+Stop motion, finish any active bake and release support locks. With editor control on an editable Creator character, use `humanoit_set_pose` for one undoable edit. There are two ways to start.
+
+- **Local angles** replace the named [x, y, z] offsets in degrees over the current stance. Other joints, the base stance and finger gestures stay in place. Query `humanoit_list_controls` for `pose.` and use the joint name between the dots in each ID. For a seated starting point on a relaxed body, try `{"space":"local","rotations":{"pelvis":[0,0,-4],"spine_03":[0,0,-10],"thigh_l":[0,0,95],"thigh_r":[0,0,95],"calf_l":[0,0,-100],"calf_r":[0,0,-100],"index_02_l":[0,0,30]}}`. Inspect the hips, feet and elbows before baking.
+- **Clip frame** requires project file access. Put a self-contained animated GLB with a MetaHuman, Mixamo or SOMA skeleton in Projects. Send `{"source":"seated_desk.glb","frame":15}` for half a second into the first skeletal clip. Frames start at 0 and use the editor’s 30 fps sampling. This replaces the body pose like **Keep this frame**, including root travel and finger motion. Follow with local angles to adjust individual joints.
+
+Use `rootOffsetMm` with either form or alone to set an additional [x, y, z] translation in millimetres, Y up. Read `humanoit_list_outfit` again and run `humanoit_bake_garment` for each pinned pattern. Verify `applied:true` with `humanoit_garment_bake_status`. To retain the pose in the exported GLB use `humanoit_export` with `{"preset":"rigged","name":"seated_desk"}`. The game preset returns to the neutral A-pose.
+
 ## Design editable hair from a portrait
 
 For a photo likeness, follow **Reconstruct a reference hairstyle** in `humanoit://hair`. Use local reference-hair.py for calibrated views and named strokes, propose family `reference`, then inspect applied lock centers with `humanoit_measure_hair_guides` and verify the rendered pair. Fix part, fringe and shoulder routing before adding curls.
 
 Read `humanoit://hair`. To curl existing or explicit locks use `humanoit_list_hairstyles` then `humanoit_curl_hair` with current.revision as expected. Each call adds an edit. Compare the part, fringe, ear routes and separate ends in all approved views. With project access, propose a parametric cut using `humanoit_design_hair`. Inspect group names and signed edge errors. A low mean can hide a crease. Trace the outside and the face opening from temple through cheek to jaw on both settled sides. Checkpoint before applying the returned token with `humanoit_apply_hair_design`. Use its revision for `humanoit_fit_hair_groups`. Confirm the settled shape, collar contact and color with captures. Parametric cuts carry no research-only terms. SAFE-Hair portrait fits keep theirs. Avoid a new solve for local corrections.
+
+## Make a crowd from one base
+
+With control and capture enabled, open an unrigged built-in character without imported identities or body blend layers. Pause playback and call `humanoit_vary {"seed":17,"strength":0.6,"keep":["body.0"],"ranges":{"body.28":[0.8,2]}}`. Inspect the full body and face in the returned PNG. This preview uses the native face and a neutral fitting outfit. It leaves the live project untouched.
+
+- Start each figure from the same base. Reuse the same unsigned 32-bit seed and options for the same proposal values. Change the seed for another person. Strength is above 0 through 1, default 0.65. Set `scope` to `body`, `face` or `both` (default).
+- Use `humanoit_list_controls` to find `body.` and `face.` IDs and bounds. Each range sets a minimum and maximum in slider units. Existing body pins stay fixed unless explicitly ranged. When varying the body, `keep` pins unpinned measurements to their current targets. The response lists these pins as `anchors`. Check the actual fit with `humanoit_measurements` after applying.
+- To accept the latest proposal, call `humanoit_apply_variation {"proposal":"<returned UUID>"}`. This makes one undoable edit. If the character changed, request a new preview. Record the seed, options, changes and anchors with each figure.
 
 ## Matching a reference
 

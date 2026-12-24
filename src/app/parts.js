@@ -354,7 +354,7 @@ export function partsPanel(ctx){
       })
     })
     if(group==='Plantar response')list.unshift(info('Raise pressure deformation to soften the heel, ball and toe pads under load.'))
-    if(group==='Lower leg')list.unshift(info('Lengthen either head towards the ankle. Raise the soleus junction to expose more tendon. Fat padding softens the relief. Tissue stiffness is relative: 0% keeps the base response. Compare Sit on heels or a landing with Muscle response on.'))
+    if(group==='Lower leg')list.unshift(info('Lengthen either head towards the ankle. Raise the soleus junction to expose more tendon. Fat padding softens the relief. Tissue stiffness is relative: 0% keeps the base response. Compare Sit on heels or a landing with Muscle response on. Knee response moves the kneecap relief and spreads a planted knee.'))
     if(group==='Toe springs')list.unshift(info('Raise spring response to let unloaded toes bend and flatten against the floor. Posed bends stay locked.'))
     if(group==='Individual springs')list.unshift(info('Each toe scales the resting curvature in Toe springs.'))
     if(group==='Toe gaps')list.unshift(info('Master and pair adjustments multiply from the resting gaps, limited to 0.25–2×. Contact can change the result.'))

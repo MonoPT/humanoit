@@ -4,10 +4,10 @@
 // lamina (no tabulated radius); long links do not estimate axial twist.
 import {clamp} from '../math/mesh.js'
 
-export const sub=(a,b)=>a.map((x,i)=>x-b[i])
-const add=(a,b)=>a.map((x,i)=>x+b[i])
-const mul=(a,k)=>a.map(x=>x*k)
-const cross=([a,b,c],[x,y,z])=>[b*z-c*y,c*x-a*z,a*y-b*x]
+export const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]]
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]]
+const mul=(a,k)=>[a[0]*k,a[1]*k,a[2]*k]
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
 const norm=a=>Math.hypot(...a)
 const unit=a=>mul(a,1/Math.max(1e-9,norm(a)))
@@ -96,6 +96,18 @@ function rotationStep(last,left,up,front){
   return s<1e-12?zero:mul(axis,Math.atan2(s,dot(a,left)+dot(b,up)+dot(c,front)-1)/s)
 }
 
+// One link, in world coordinates. Project on the desired joint axis
+// after taking differences, including the vertical component of spin.
+export function linkMomentum(p,axis,m,inertia,gravity,dt,span,before,extra){
+  const v=dt?mul(sub(p,before.p),1/dt):zero
+  const accel=span?mul(sub(v,before.v),1/span):zero
+  const force=mul(add(accel,[0,gravity,0]),m)
+  let angular=dt?mul(cross(before.axis,axis),inertia/dt):zero
+  if(extra)angular=add(angular,extra)
+  const spin=span?mul(sub(angular,before.angular),1/span):zero
+  return {p,axis,v,accel,force,angular,spin}
+}
+
 // Centroidal momentum rate: sum of translation about C and of segment
 // spin. The differentiated axes are world axes. Half-step velocities
 // require TWO contiguous intervals; no acceleration at a seek or edit.
@@ -123,12 +135,8 @@ export function bodyMomentum(pose,time,{mass=70,gravity=9.81,cargo=carrySettings
   const links=parts.map(({name,p,pivot,fraction,axis,r},i)=>{
     const m=name==='cargo'?cargo.kg:mass*fraction
     const before=last?.links[i]
-    const v=dt?mul(sub(p,before.p),1/dt):zero
-    const a=span?mul(sub(v,before.v),1/span):zero
-    const force=mul(add(a,[0,gravity,0]),m)
-    let angular=dt?mul(cross(before.axis,axis),m*r*r/dt):zero
-    if(dt&&i===0)angular=add(angular,mul(cross(last.left,left),m*radius*radius/dt))
-    const spin=span?mul(sub(angular,before.angular),1/span):zero
+    const extra=dt&&i===0?mul(cross(last.left,left),m*radius*radius/dt):null
+    const {v,force,angular,spin}=linkMomentum(p,axis,m,m*r*r,gravity,dt,span,before,extra)
     centre=add(centre,mul(p,m/total))
     return {name,p,pivot,m,v,axis,angular,spin,force}
   })

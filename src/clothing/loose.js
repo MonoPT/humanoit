@@ -1,3 +1,4 @@
+import {armPanel,sleeveJoints} from './pattern-sleeve.js'
 import {clearLap} from './seated-pleats.js'
 import {shoeClearance} from './trousers.js'
 import {restFit,samePose} from './rest-fit.js'
@@ -153,7 +154,10 @@ export function createLoose(body,item,frame,{refresh,layer=0,identity}={}){
   const pins=new Map()
   let pattern,cloth,draw,anchors,rest,cut,physical,pose,version,disposed=false
   let cutId,design,bands,applied,delta,awake=0,held=null,dirty=false,lastLayers=[],overlay='',highlight=null
-  const shapeKey=()=>JSON.stringify([item.pattern,item.regions.whole.fit,layer,!!frame.seated,item.pattern.trousers&&!body.dynamicPreview?Array.from(frame.joints):null])
+  const posedCut=()=>item.pattern.trousers||item.pattern.panels.some(armPanel)
+  const shapeKey=()=>JSON.stringify([item.pattern,item.regions.whole.fit,layer,!!frame.seated,
+    body.dynamicPreview?null:item.pattern.trousers?Array.from(frame.joints):
+      item.pattern.panels.some(armPanel)?sleeveJoints(body,frame):null])
   function wake(){
     awake=.9
     dirty=true
@@ -205,7 +209,7 @@ export function createLoose(body,item,frame,{refresh,layer=0,identity}={}){
     }
     const settings=body.dynamicPreview?null:drapeKey(cutId,item,design,bands)
     let record=body.dynamicPreview?null:still.choose(item.drape,settings,frame.rotations,anchors.length,rest)
-    if(item.pattern.trousers&&record&&(record.key!==settings||!samePose(record.rotations,frame.rotations)))record=null
+    if(posedCut()&&record&&(record.key!==settings||!samePose(record.rotations,frame.rotations)))record=null
     if(record!==applied){
       applied=record
       delta=record?readDrape(record):null

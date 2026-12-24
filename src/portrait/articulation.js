@@ -165,6 +165,7 @@ export function lashFibres(group,head,data){
   const cluster=lashClusters(refs,head.layout,segments)
   const obj=new T.Mesh(g,fallback.material)
   obj.name='Articulated lashes'
+  obj.lashRows=refs.map(ref=>ref.top)
   obj.receiveShadow=true
   fallback.parent.add(obj)
   let detailed

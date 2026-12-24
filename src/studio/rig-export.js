@@ -4,6 +4,7 @@ import {performanceSettings} from '../head/performance.js'
 import {bindLashCards,facialHairExport,portableLashCards,writeFiberMorphs} from './fiber-export.js'
 import {expressionAtlas} from './expression-atlas.js'
 import {expressionMetadata,faceCapabilities} from './face-capabilities.js'
+import {imageCard,removeTextures} from './plain-materials.js'
 import {portableTangents,shapeNormals} from '../rig/surface.js'
 import {neutralStockings,stockingBinder,visibleGarments,garmentReport,isFittedStocking} from '../rig/garments.js'
 import {portableNailFilm} from '../extremities/finger-nail-film.js'
@@ -58,17 +59,22 @@ function prepare(stage,...args){
   const collect=()=>prepareSource(stage,...args)
   return stage.figure.withSourcePortrait?stage.figure.withSourcePortrait(collect):collect()
 }
-function prepareSource(stage,title,resolution,rigged,assembly,shapes,items=[]){
+function prepareSource(stage,title,resolution,rigged,assembly,shapes,items=[],textures=true,gameHair){
   const figure=stage.figure,b=figure.body,m=stage.model
   const out=new T.Group()
   out.name=title
   const {root,bones,skeleton}=assembly??posedRig(b,m)
   if(rigged)out.add(root)
   const g=exportGeometry(figure)
-  const fibers=facialHairExport(stage.look,b,g,rigged?skeleton:null,assembly?'neutral':'posed',assembly?.fiberFit)
-  if(fibers)out.userData.faceHair=fibers.manifest
-  const atlas=assembly&&expressionAtlas(stage,resolution)
-  const material=rigged?bakeOutfit(stage,g,resolution,{
+  // Without a skin image there is nothing to project hair onto. Keep the strands.
+  const look=textures||!['bake','both','hybrid'].includes(stage.look?.fiberOutput)?stage.look:{...stage.look,fiberOutput:'strands'}
+  const fibers=facialHairExport(look,b,g,rigged?skeleton:null,assembly?'neutral':'posed',assembly?.fiberFit)
+  if(fibers){
+    out.userData.faceHair=fibers.manifest
+    if(!textures)fibers.manifest.shading='Plain material without vertex color or opacity.'
+  }
+  const atlas=assembly&&textures&&expressionAtlas(stage,resolution)
+  const material=rigged&&textures?bakeOutfit(stage,g,resolution,{
     expressionAtlas:atlas,
     onGroom:atlas=>{if(fibers)fibers.manifest.atlas=atlas}
   }):new T.MeshStandardMaterial({name:'Body'})
@@ -110,9 +116,18 @@ function prepareSource(stage,title,resolution,rigged,assembly,shapes,items=[]){
     owners.push(mesh.userData.ultrahumanGarment)
     return mesh
   }
+  const collectHair=gameHair?.(figure,look,g,skeleton,local,mesh=>{
+    geometries.push(mesh.geometry)
+    baked.push(mesh.material)
+    if(mesh.userData.faceHair)fibers?.manifest.layers.push(mesh.userData.faceHair)
+    out.add(mesh)
+  })
   function accessory(obj){
+    if(collectHair?.(obj))return
     if(!obj.isMesh||obj===figure.mesh||obj.userData.eyePreview)return
     if(obj.userData.faceFibers){
+      // Peach fuzz is almost clear. As a solid mesh it would cover the face.
+      if(!textures&&obj.userData.faceFibers.layer==='vellus')return
       const mesh=fibers?.collect(obj,new T.Matrix4().multiplyMatrices(local,obj.matrixWorld))
       if(mesh){
         geometries.push(mesh.geometry);baked.push(mesh.material)
@@ -121,6 +136,7 @@ function prepareSource(stage,title,resolution,rigged,assembly,shapes,items=[]){
       return
     }
     if(obj.userData.portraitPreview)return
+    if(!textures&&imageCard(obj.material)&&!garmentOwner(obj,origin))return
     if(obj.name==='Eyelash cards'&&fibers){
       if(fibers.manifest.output==='none')return
       fibers.manifest.layers.push({layer:'lashes',representation:'cards'})
@@ -222,12 +238,13 @@ function prepareSource(stage,title,resolution,rigged,assembly,shapes,items=[]){
         addGarment(geometry,mat,item,name,inactiveMarks)
       })
     }
+    if(!textures)baked.push(...removeTextures(out))
     out.updateMatrixWorld(true)
     const garments=garmentReport(items,owners,assembly?.multi?'multi':assembly?'neutral':'posed')
     return {out,garments,dispose}
   }catch(error){dispose();throw error}
 }
-export async function glb(stage,title,resolution,rig,{state=rig?.state,onGarments}={}){
+export async function glb(stage,title,resolution,rig,{state=rig?.state,onGarments,textures=true}={}){
   await stage.figure.surface.library.ready()
   const {GLTFExporter}=await import('three/addons/exporters/GLTFExporter.js')
   let assembly,stats
@@ -259,7 +276,10 @@ export async function glb(stage,title,resolution,rig,{state=rig?.state,onGarment
   }
   await readyGarmentMaps(stage.figure.group)
   const items=visibleGarments(state)
-  const {out,garments,dispose}=await withTearPixels(items,()=>prepare(stage,title,resolution,true,assembly,rig?.shapes,items))
+  const hairOptions=rig?.game
+  const gameHair=hairOptions?.hair||hairOptions?.cards?
+    (await import('./game-hair.js')).gameHair.bind(null,hairOptions):null
+  const {out,garments,dispose}=await withTearPixels(items,()=>prepare(stage,title,resolution,true,assembly,rig?.shapes,items,textures,gameHair))
   try{
     const animations=[]
     if(rig){
@@ -301,9 +321,10 @@ export async function glb(stage,title,resolution,rig,{state=rig?.state,onGarment
     if(garments.included.length||garments.omitted.length)out.userData.ultrahumanGarments=garments
     if(out.userData.faceHair){
       const kind=rig?.game?'game':rig?.performance?'performance':rig?'animation':'glb'
-      const capabilities=faceCapabilities(stage.look,kind)
+      const capabilities=faceCapabilities(stage.look,kind,{textures})
       if(!out.getObjectByName('Left eye')&&!out.getObjectByName('Right eye'))capabilities.eyes='Omitted'
       if(!out.getObjectByName('Teeth'))capabilities.mouth='Omitted'
+      if(out.userData.faceHair.layers.some(l=>l.representation==='solid'))capabilities.hair='Solid brows or lashes with facial blendshapes'
       if(!out.userData.faceHair.layers.length)capabilities.hair='Omitted'
       capabilities.clips=animations.length
       capabilities.shapes=rig?.shapes?.length??0
