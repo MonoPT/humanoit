@@ -3,6 +3,7 @@ import {MeshBVH,CENTER} from 'three-mesh-bvh'
 import {smooth} from '../math/mesh.js'
 import {seatCortex} from './foot-anatomy-spacing.js'
 import {rigidPart} from './foot-anatomy-rigid.js'
+import {legWitness} from './leg-witness.js'
 
 // Register against a single leg. Keep the material triangle and its barycentric
 // weights from the rest pose: a bent knee or neighbouring toe can become the
@@ -17,6 +18,9 @@ export function legCover(body,rest,map){
   geometry.setAttribute('position',new BufferAttribute(rest.positions,3))
   geometry.setIndex(faces)
   const tree=new MeshBVH(geometry,{strategy:CENTER,indirect:true})
+  let nearest=legWitness(tree,faces,rest.positions)
+  // Pose callbacks outlive the bind; don't retain the rest search tree.
+  geometry.addEventListener('dispose',()=>{nearest=null})
   const tri=new Triangle(),hit={point:new Vector3()},v=new Vector3(),w=v.clone(),n=v.clone(),q=v.clone()
 
   // Independent clamping to an inset surface can put both sides of a
@@ -30,7 +34,7 @@ export function legCover(body,rest,map){
       let deficit=0
       for(let i=0;i<bind.length;i+=3){
         v.fromArray(bind,i)
-        const near=tree.closestPointToPoint(v,hit,0,step ? .007 : .016)
+        const near=nearest(v,hit,step ? .007 : .016)
         if(!near)continue
         const k=near.faceIndex*3
         tri.setFromAttributeAndIndices(geometry.attributes.position,faces[k],faces[k+1],faces[k+2])
@@ -75,7 +79,7 @@ export function legCover(body,rest,map){
       const y=local[i+1]
       if(soft&&y>.078&&y<.152)continue
       v.fromArray(bind,i)
-      const near=tree.closestPointToPoint(v,hit,0,anchored?.032:.017)
+      const near=nearest(v,hit,anchored?.032:.017)
       if(!near)continue
       const k=near.faceIndex*3
       const a=3*faces[k],b=3*faces[k+1],c=3*faces[k+2]
