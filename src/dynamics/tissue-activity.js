@@ -6,7 +6,9 @@ export function tissueActivity(muscle){
   const activation=new Float64Array(8),strain=new Float64Array(8)
   function add(i,f){
     if(!f)return
-    strain[i]=clamp(.57*(1.075-f.ratio)+.22*f.activation,-.16,.32)
+    f=f.belly??f
+    const slack=f.slack?f.slack/(f.slack+f.fibre):0
+    strain[i]=clamp(.57*(1-.45*slack)*(1.075-f.ratio)+.22*f.activation,-.16,.32)
     activation[i]=f.activation
   }
   for(let i=0;i<4;i++)add(i,muscle.fibres[i])
