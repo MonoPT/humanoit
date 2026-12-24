@@ -78,9 +78,14 @@ export async function exportGame(ctx,name,onGarments,options){
       const head=ctx.runtime.root.head
       sampled=sampleMixShapes(head,performanceSettings(state),mappedPoses(head),mix,shapes)
     }
-    ctx.stage.update(m,{...state.look,shade:'studio'},false)
-    return await withBakedHair(ctx,()=>glb(ctx.stage,name,ctx.resolution||2048,
-      {state,shapes:sampled?.shapes??shapes,gameMix:sampled?.model,game:options||true,lod:options?.lod,progress:step},{onGarments,textures:options?.textures}))
+    const look={...state.look,shade:'studio'}
+    // Fit the real lash guides even when the viewport uses textured cards.
+    if(options?.cards==='solid'&&look.creatorLashes?.bEnableGrooms===false)look.creatorLashes={...look.creatorLashes,bEnableGrooms:true}
+    if(options?.cards)look.gameCards=options.cards
+    ctx.stage.update(m,look,false)
+    const write=()=>glb(ctx.stage,name,ctx.resolution||2048,
+      {state,shapes:sampled?.shapes??shapes,gameMix:sampled?.model,game:options||true,lod:options?.lod,progress:step},{onGarments,textures:options?.textures})
+    return await (options?.hair?write():withBakedHair(ctx,write))
   }finally{ctx.draw();ctx.repaint()}
 }
 export async function exportAnimation(ctx,name,onGarments,onNeutral,{textures}={}){

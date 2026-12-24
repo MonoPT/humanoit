@@ -5,7 +5,7 @@ import {MeshoptSimplifier as simplify} from 'meshoptimizer/meshopt_simplifier.mo
 import {N} from '../curves.js'
 import {MathUtils,Triangle,Vector3} from 'three'
 
-function volume({out,inner}){
+export function volume({out,inner}){
   const lo=[Infinity,Infinity,Infinity],hi=lo.map(()=>-Infinity)
   for(let i=0;i<out.length;i++){
     const d=i%3

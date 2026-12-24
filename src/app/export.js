@@ -44,7 +44,7 @@ export function placeAssemblyProject(files,project){
   else Object.assign(files,project)
 }
 
-export async function exportAsset(ctx,kind,save=download,{names=preference('boneNames'),textures=true}={}){
+export async function exportAsset(ctx,kind,save=download,{names=preference('boneNames'),textures=true,hair,cards}={}){
   if(!isCharacterFile(kind)&&!['glb','obj','assembly','animation','game','csv','maps','faceMaps','faceCurves'].includes(kind))
     throw Error('Unsupported export format.')
   const notice=characterNotice(ctx.runtime?.root,ctx.s,kind)
@@ -54,7 +54,7 @@ export async function exportAsset(ctx,kind,save=download,{names=preference('bone
   // Pass the decision through to the downloader. A .zip or .glb suffix
   // alone cannot identify which character resources the exporter used.
   const deliver=(bytes,name,type)=>save(bytes,name,type,{covered:!!notice,kind:notice})
-  const run=()=>ctx.eyes ? ctx.eyes.still(()=>exportStill(ctx,kind,deliver,names,textures)) : exportStill(ctx,kind,deliver,names,textures)
+  const run=()=>ctx.eyes ? ctx.eyes.still(()=>exportStill(ctx,kind,deliver,names,textures,hair,cards)) : exportStill(ctx,kind,deliver,names,textures,hair,cards)
   const inspecting=ctx.model?.head?.inspectTeeth||ctx.drawnDentalPose
   const restoreGroom=ctx.groomInspection?.suspend()
   try{
@@ -65,12 +65,12 @@ export async function exportAsset(ctx,kind,save=download,{names=preference('bone
     if(inspecting){ctx.suspendDental=false;ctx.draw();ctx.repaint()}
   }
 }
-async function exportStill(ctx,kind,download,names,textures){
+async function exportStill(ctx,kind,download,names,textures,hair,cards){
   const options=exportOptions(ctx)
   const {s,name,clothing,posedOptions,animationReport,reports}=options
   if(kind==='animation'||kind==='game'){
     const {exportAnimation,exportGame}=await import('../rig/local.js')
-    const bytes=kind==='game'?await exportGame(ctx,name,animationReport,{profile:boneNames[names].profile,textures}):
+    const bytes=kind==='game'?await exportGame(ctx,name,animationReport,{profile:boneNames[names].profile,textures,hair,cards}):
       await exportAnimation(ctx,name,animationReport,undefined,{textures})
     if(clothing)ctx.notify(wardrobeNote(reports.animation)+(reports.animation.included.length?' Live cloth and skin response stay in Humanoit.':''))
     return download(bytes,name+'-'+kind+'.glb','model/gltf-binary')

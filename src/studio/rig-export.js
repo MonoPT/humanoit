@@ -59,7 +59,7 @@ function prepare(stage,...args){
   const collect=()=>prepareSource(stage,...args)
   return stage.figure.withSourcePortrait?stage.figure.withSourcePortrait(collect):collect()
 }
-function prepareSource(stage,title,resolution,rigged,assembly,shapes,items=[],textures=true){
+function prepareSource(stage,title,resolution,rigged,assembly,shapes,items=[],textures=true,gameHair){
   const figure=stage.figure,b=figure.body,m=stage.model
   const out=new T.Group()
   out.name=title
@@ -116,7 +116,14 @@ function prepareSource(stage,title,resolution,rigged,assembly,shapes,items=[],te
     owners.push(mesh.userData.ultrahumanGarment)
     return mesh
   }
+  const collectHair=gameHair?.(figure,look,g,skeleton,local,mesh=>{
+    geometries.push(mesh.geometry)
+    baked.push(mesh.material)
+    if(mesh.userData.faceHair)fibers?.manifest.layers.push(mesh.userData.faceHair)
+    out.add(mesh)
+  })
   function accessory(obj){
+    if(collectHair?.(obj))return
     if(!obj.isMesh||obj===figure.mesh||obj.userData.eyePreview)return
     if(obj.userData.faceFibers){
       // Peach fuzz is almost clear. As a solid mesh it would cover the face.
@@ -269,7 +276,10 @@ export async function glb(stage,title,resolution,rig,{state=rig?.state,onGarment
   }
   await readyGarmentMaps(stage.figure.group)
   const items=visibleGarments(state)
-  const {out,garments,dispose}=await withTearPixels(items,()=>prepare(stage,title,resolution,true,assembly,rig?.shapes,items,textures))
+  const hairOptions=rig?.game
+  const gameHair=hairOptions?.hair||hairOptions?.cards?
+    (await import('./game-hair.js')).gameHair.bind(null,hairOptions):null
+  const {out,garments,dispose}=await withTearPixels(items,()=>prepare(stage,title,resolution,true,assembly,rig?.shapes,items,textures,gameHair))
   try{
     const animations=[]
     if(rig){
@@ -314,6 +324,7 @@ export async function glb(stage,title,resolution,rig,{state=rig?.state,onGarment
       const capabilities=faceCapabilities(stage.look,kind,{textures})
       if(!out.getObjectByName('Left eye')&&!out.getObjectByName('Right eye'))capabilities.eyes='Omitted'
       if(!out.getObjectByName('Teeth'))capabilities.mouth='Omitted'
+      if(out.userData.faceHair.layers.some(l=>l.representation==='solid'))capabilities.hair='Solid brows or lashes with facial blendshapes'
       if(!out.userData.faceHair.layers.length)capabilities.hair='Omitted'
       capabilities.clips=animations.length
       capabilities.shapes=rig?.shapes?.length??0
