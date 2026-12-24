@@ -1,6 +1,7 @@
 import {clamp} from '../math/mesh.js'
 import {lowerLeg} from '../extremities/lower-leg.js'
-import {ankleUnits,solveAnkle} from './ankle-mechanics.js'
+import {fittedAnkleUnits} from './calf-load.js'
+import {solveAnkle} from './ankle-mechanics.js'
 import {bindBody,bodyMomentum,centredMomentum,carrySettings,sub,sumWrench} from './body-momentum.js'
 import {fitSole} from './sole-samples.js'
 import {normalSupport} from './support-impulse.js'
@@ -36,7 +37,7 @@ export function bindSupportAudit(body,rest){
   const legs=[0,1].map(i=>lowerLeg(body,rest,i))
   if(legs.some(x=>!x))return
   const sample=legs.map((leg,i)=>fitSole(body,rest,leg,i))
-  const units=legs.map(({basis,layout})=>ankleUnits(basis.length,1,layout.offsets))
+  const units=legs.map(fittedAnkleUnits)
   return (frame,time,s,trial,contact,last)=>{
     const {cargo}=carrySettings(trial)
     const mass=.70*s.weight,gravity=.0981*s.gravity
@@ -63,7 +64,7 @@ export function bindSupportAudit(body,rest){
       const required=sumWrench([foot],foot.pivot)
       const external=sumWrench(support.contacts[i],foot.pivot)
       const m=sub(required.moment,external.moment)
-      const moment=m[0]*sole.axis[0]+m[2]*sole.axis[2]
+      const moment=m[0]*sole.axis[0]+m[1]*sole.axis[1]+m[2]*sole.axis[2]
       const ankle=ankleWork(units[i],{angle,knee,time:load.time,moment},previous?.ankles[i])
       return {...ankle,vertical:external.force[1]}
     })

@@ -423,7 +423,7 @@ export function applyLowerLeg(body,rest,frame,digits,loads,pressure,motion){
       const previous=motion.previous?.[i]
       if(motion.replay&&previous)state=previous
       else{
-        leg.solveLoad??=bindCalfLoad(body,rest,leg)
+        leg.solveLoad??=bindCalfLoad(body,rest,leg,i)
         const stiffness=calfStiffness(digits,side)
         const step=calfStep(previous,motion.time,sample,motion.settings,stiffness)
         const load=leg.solveLoad(frame,sample,pressure??frame.dynamics?.pressure??frame.footPressure,motion,previous)
