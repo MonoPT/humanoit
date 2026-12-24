@@ -1,6 +1,6 @@
 import {groomSites} from './groom-regions.js'
 import * as T from 'three'
-import {normals} from '../math/mesh.js'
+import {patchNormals} from '../math/mesh.js'
 import {sat,smooth,lerp,random} from './surface.js'
 import {browSection} from './brows.js'
 import {fidelitySettings} from './fidelity-settings.js'
@@ -269,9 +269,9 @@ export function fittedBrows({anchor,triangles},parent,follower,probe){
     if(Math.max(a,b,c)>=24049||anchor[3*a+1]<1.59||anchor[3*a+1]>1.68||anchor[3*a+2]<.03)continue
     patch.push(a,b,c)
   }
-  const rest=normals(anchor,patch,new Float32Array(Math.min(24049*3,anchor.length)))
-  const moving=rest.slice(),local=new T.Matrix4()
-  const offsets=Uint32Array.from(new Set(patch),i=>3*i),coords=new Float64Array(rest.length)
+  const offsets=Uint32Array.from(new Set(patch),i=>3*i)
+  const rest=patchNormals(anchor,patch,offsets,new Float32Array(Math.min(24049*3,anchor.length)))
+  const moving=rest.slice(),local=new T.Matrix4(),coords=new Float64Array(rest.length)
   const p=new T.Vector3(),n=p.clone(),delta=p.clone(),across=p.clone()
   const mesh=new T.Mesh(new T.BufferGeometry(),null)
   mesh.name='Fitted brow fibers'
@@ -307,7 +307,7 @@ export function fittedBrows({anchor,triangles},parent,follower,probe){
     }
     if(!changed)return
     model.scale=scale
-    if(model.hairs.length)normals(coords,patch,moving)
+    if(model.hairs.length)patchNormals(coords,patch,offsets,moving)
     if(gpu)gpu.update(scale)
     else poseCPU()
   }
