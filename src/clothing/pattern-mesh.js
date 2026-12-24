@@ -2,6 +2,7 @@ import {ShapeUtils,Vector2} from 'three'
 import {bindTacks,edgeSample} from './pattern-tacks.js'
 import {pleatedMesh} from './pattern-pleats.js'
 import {gatherSeams} from './pattern-gathers.js'
+import {joinSleeves} from './pattern-sleeve.js'
 import {finishTrousers} from './trousers.js'
 import {seamTable} from './pattern-weld.js'
 import {arcSamples,sampleEdge,edgeLength,panelSpacing,seamIntervals,validatePattern} from './pattern.js'
@@ -323,6 +324,7 @@ export function meshPattern(pattern,options={}){
   const rest2d=Float32Array.from(rest)
   const mesh={positions:Float32Array.from(positions),rest2d,rest:rest2d,uv:Float32Array.from(uv),indices:Uint32Array.from(indices),
     seams,seamPairs,pins:[...pins],pinnedElastic,elastic,panelIds:Uint16Array.from(panelIds),groups}
+  joinSleeves(pattern,mesh)
   bindTacks(pattern,mesh,vertices)
   if(gathers.length)gatherSeams(mesh,draft,pairs,gathers)
   if(pattern.trousers&&options.frame?.joints&&options.body)finishTrousers(mesh,pattern,options)

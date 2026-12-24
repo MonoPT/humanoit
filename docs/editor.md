@@ -181,6 +181,37 @@ Humanoit keeps up to 512 MiB of assembled standing previews and 160 MiB of nativ
 
 </details>
 
+### Sew sleeves around posed arms
+
+In **Clothing → Outfit → Pattern**, select a whole panel with **Edit** and change **Panel placement** to **Left arm** (`leftArm`) or **Right arm** (`rightArm`). These are the wearer's sides. Use a shirt, dress or custom cut. **Mirror** puts the copy on the opposite arm. The draft positions are in millimetres, with Y pointing down the page.
+
+- For a one-piece sleeve, put the shoulder at the middle of the top edge. Increasing Y follows the upper arm, elbow and wrist. X wraps around the arm once, with the midpoint on the outside. Sew the long edges in opposite directions under the arm. Matching heights on those edges let the sleeve narrow toward the cuff. **Rotation** turns the sleeve around the arm.
+- Keep the shoulder seams pinned and the cuffs free. Sew the front half of the cap to the front armhole and the back half to the back. In the [example pattern](shirt-sleeves.json), the wearer's left armhole is edge 3 on each torso panel and the right is edge 9. The sleeve top is split into edges 0 and 1. Check the directed spans before changing the cuts.
+- The origin defaults to the midpoint of the panel's X bounds and its smallest Y. Set `layout` to override it, or use **Across**, **Lift** and **Forward** for offsets in the scene. The shirt and dress blocks wrap around body sections. A custom front or back starts flat at an offset from the torso. With **Resize to body** off, zero ease and 100% length, a 100 mm draft interval is 100 mm in the flat cut. There is no fixed safe maximum width. Check seam matches, ease and body clearance in the actual pose.
+
+#### Try the example over MCP
+
+Start with a Petite character in a new project, hide other clothing layers, stop playback and exit Pattern. Connect an MCP client with editor control. Use the [local cloth solver](companion.md#optional-models-and-solvers) for **Bake drape**. The example below uses a client helper `call(name, args)` that returns each tool's structured result. For a chat client, give the assistant the [JSON pattern](shirt-sleeves.json) as the `pattern` argument.
+
+```js
+import pattern from './docs/shirt-sleeves.json' with {type:'json'}
+
+const {version} = await call('humanoit_read_pattern', {kind:'shirt'})
+const request = {version, pattern, name:'Sleeve placement example'}
+const preview = await call('humanoit_set_pattern', {...request, preview:true})
+console.log(preview.vertices, preview.meshBudget)
+const layer = await call('humanoit_set_pattern', request)
+const {id, job} = await call('humanoit_bake_garment', {id:layer.id, version:layer.version})
+let result
+do {
+  await new Promise(resolve => setTimeout(resolve, 1000))
+  result = await call('humanoit_garment_bake_status', {id, job})
+} while (result.status === 'baking')
+if (result.status !== 'baked' || !result.applied) throw Error(result.message || result.status)
+```
+
+Preview checks the draft and mesh budget. Inspect the baked armholes and underarms, adjust the cut and rebake after changing the pose. Save the project to keep the result.
+
 ## Transfer a pose to another body
 
 In **Pose → Preview → Transfer pose**, choose **Copy pose** on an editable static pose. Open another body in the same editor and choose **Fit to this body**. Undo restores the previous pose. The temporary clipboard lasts until you clear it or reload the page. It copies pose controls, not the source character's face, digit shape or wardrobe.
