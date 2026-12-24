@@ -10,6 +10,14 @@ Open **Feet → Test motion → Mechanics** on a rigged character. This is a loc
 
 For interactive playback the skin follows moving muscle sections and damped longitudinal and transverse motion instead of solving the inspector’s tetrahedral mesh. Each posterior unit's tendon extension shifts its own muscle–tendon junction, capped at 4% of shin length for display. The response blends fibre shortening and tension with pose and impact cues. It does not change the rig, simulate probe contact, or feed residual torque back into the animation. Static poses retain their pose-based response. Cached previews store the deformed surface and compact display values, not the live force history.
 
+### Knee response
+
+In the same group, raise **Knee response** on one side. It defaults to zero and works without the inspector or an anatomy download. Compare the two knees in a walk, a running swing and **Sit on heels**. For a closer check, pause at first contact, then near full flexion. Toggle **Muscle response** separately.
+
+The skin follows the inspector’s roll and glide. Its crest is a guide, not a fitted bone. The tilt relative to the shin uses [roughly a third of flexion](https://pubmed.ncbi.nlm.nih.gov/23778643/); the central tendon guide [lengthens early](https://pmc.ncbi.nlm.nih.gov/articles/PMC1945121/) then levels off. With a moving calf, both gastrocnemius heads contribute to the extension demand. The response uses a [flexion-dependent lever](https://pmc.ncbi.nlm.nih.gov/articles/PMC7547162/) and falls back to support when a reliable moment is unavailable. This estimates relief, not individual muscle forces.
+
+In the symmetric heel sit, a static moment balance splits support along the shin. A compliant pad distributes the knee share over the projected skin triangles. **Tissue stiffness** changes resistance, **Fat padding** softens detail and increases available travel. Travel and flank redistribution are bounded; extreme loads can exceed the pad’s capacity. This only shapes the skin. It neither moves the skeleton nor measures pressure inside the joint.
+
 ## Three experiments
 
 - **Pressure.** A round probe with a 27 mm radius presses the posterior calf along a fixed axis. The frame starts at peak force; playback unloads and reloads it. The left side shows the same probe position without a contact response. The dashed contour is the left surface. The indentation readout is different: it is the largest anterior displacement relative to the **new** solve without the probe. Try 0 N, then 12 N at 63% of the ankle-to-knee span. Increase antagonist activity without changing the pose. The posterior muscles have to compensate for the opposing torque. This does not change the prescribed probe force.

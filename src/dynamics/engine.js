@@ -427,7 +427,7 @@ export function createDynamics(body,model){
     const calf=applyLowerLeg(body,model.rest,frame,model.digits,loads,pressure,
       {time,previous:continuous?history.calf:null,settings:s,solvedLoads:true})
     if(calf)frame.calfMotion=next.calf=calf
-    frame.kneeFold=finishKnees(body,model.rest,frame,model.digits)
+    frame.kneeFold=finishKnees(body,model.rest,frame,model.digits,loads,pressure)
     history=next
     normals(p,triangles,out.normals)
     const tissue=s.calfProbe&&calf?.find(c=>c?.volume?.cover.contact)?.volume.cover.contact
