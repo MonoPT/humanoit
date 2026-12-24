@@ -3,8 +3,7 @@ import test from 'node:test'
 import {commands,permission} from '../../src/automation/protocol.js'
 import {toolCatalog} from '../../src/automation/tool-catalog.js'
 import {variationPlan,propose,run,cleanup} from '../../src/automation/variation.js'
-import {project} from '../../src/app/models.js'
-import {controls} from '../../src/head/catalog.js'
+import {controls,faceSettings} from '../../src/head/catalog.js'
 import {controlCatalog} from '../../src/automation/controls-catalog.js'
 import {CommandError} from '../../src/automation/errors.js'
 
@@ -16,7 +15,10 @@ function editor(){
     controls:inputs.map(([id,min,max])=>({id,min,max,label:'Value',step:.01})),
     head:{controls,expressions:[],rawControls:[],teethControls:[]}
   }
-  const ctx={s:project('neutral'),body,bounds:[],undo:[],model:{values:{0:173.125,1:86,27:0,28:0,29:0}},
+  // Importing the full editor model would load the user's installed character tables.
+  const s={engine:'epic',preset:'neutral',pose:'relaxed',targets:{},detail:{},layers:[],
+    head:faceSettings(),digits:{left:{},right:{}},look:{},angles:{},translations:{}}
+  const ctx={s,body,bounds:[],undo:[],model:{values:{0:173.125,1:86,27:0,28:0,29:0}},
     snapshot:()=>structuredClone(ctx.s),
     edit(write,phase,options){
       assert.equal(phase,'commit')
