@@ -26,6 +26,24 @@ export function previewOutfit({look,wardrobe},fits=[]){
   return {items,cuff}
 }
 
+// Without a body track the solver starts from the editor pose, including
+// a preloaded sole and an already folded knee. It needs the same undo
+// data as the editor. Never send these buffers with a moving track.
+export function setPreviewTake(input,model,take){
+  input.take=take
+  if(take.motion||take.voice||take.bytes)return
+  const m=input.model
+  if(model.seated)m.seated=true
+  if(model.footPressure)m.footPressure=model.footPressure
+  if(!take.physics)return
+  // The planted pose has already settled its springs. In flight,
+  // relaxation must leave manually keyed joints alone.
+  if(model.springPose)m.springPose=model.springPose
+  if(m.digits?.left?.relax||m.digits?.right?.relax)m.poseEuler=model.poseEuler
+  if(model.plantarRest)m.plantarRest=model.plantarRest
+  if(model.kneeFold)m.kneeFold=model.kneeFold
+}
+
 // Transfer only fitted data. In particular, don't clone the large shared
 // archive buffers behind the face layout, skin tables and template indices.
 export function previewInput(ctx,template,faceOnly=false){
