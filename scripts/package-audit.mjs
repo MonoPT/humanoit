@@ -4,11 +4,13 @@ import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {constants,copyFileSync,existsSync,lstatSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,realpathSync,rmSync} from 'node:fs'
 import {dirname,join,relative,resolve} from 'node:path'
+import {fileURLToPath} from 'node:url'
 import {unzipSync} from 'fflate'
 import {entries,fileVersions,managed} from '../services/package-catalog.mjs'
 import {libraryItems} from '../services/content-catalog.mjs'
 import {hairAssets} from '../services/safe-hair-assets.mjs'
 import {companionDownloads} from '../services/web-downloads.mjs'
+import {wasmArtifacts} from '../wasm-modules/build.mjs'
 
 const sha=(bytes,algorithm='sha256')=>createHash(algorithm).update(bytes).digest('hex')
 const unsafe=new Set(),sourceHashes=new Map()
@@ -90,10 +92,15 @@ const fragments=text=>text.match(/[A-Za-z0-9+/_-]{96,}/g)??[]
 const meshopt=new Set(['clusterizer','decoder','encoder','simplifier'].flatMap(part=>
   fragments(readFileSync(new URL('../node_modules/meshoptimizer/meshopt_'+part+'.js',import.meta.url),'utf8'))
 ))
-function inspect(name,bytes,asset){
+function inspect(name,bytes,asset,wasm){
   const hash=sha(bytes)
   if(hashes.has(hash)||dependencies.get(bytes.length)?.has(sha(bytes,'sha1')))
     unsafe.add('Private package content · '+name)
+  if(wasm){
+    if(!WebAssembly.validate(bytes)||!bytes.equals(regular(fileURLToPath(wasm))))
+      unsafe.add('Unrecognized Rust WebAssembly build · '+name)
+    return hash
+  }
   if(guideImages.get(name)===hash)return hash
   if(asset&&publicFiles.has(asset)){
     const expected=sourceHashes.get('public/'+asset)??resources.get(asset)
@@ -122,6 +129,7 @@ const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:64*1024*
 function walk(dir){
   return readdirSync(dir,{withFileTypes:true}).flatMap(entry=>{
     if(dir==='.'&&['.git','dist','node_modules','output'].includes(entry.name))return []
+    if(dir==='wasm-modules'&&entry.name==='target')return []
     const path=dir==='.'?entry.name:dir+'/'+entry.name
     return entry.isDirectory()?walk(path):[path]
   })
@@ -186,6 +194,7 @@ for(const root of builds){
   if(!existsSync(root)&&!release)continue
   if(realpathSync(root)!==resolve(root))throw Error('Unexpected build link · '+root)
   const list=walk(root)
+  const expectedWasm=root==='output/companion'?new Map():new Map(wasmArtifacts)
   const downloads=root==='output/companion'?root:root+'/companion'
   const verified=new Set()
   if(downloads&&existsSync(downloads)){
@@ -203,11 +212,14 @@ for(const root of builds){
     if(verified.has(path))continue
     const asset=path.slice(root.length+1)
     if(forbidden(path))unsafe.add(path)
+    const wasm=expectedWasm.get(asset)
+    expectedWasm.delete(asset)
     if(downloads&&path.startsWith(downloads+'/')){
       if(path!==downloads+'/manifest.json')unsafe.add('Unlisted Companion file · '+path)
-    }else if(!publicFiles.has(asset)&&!builtFile.test(asset))unsafe.add('Unlisted build file · '+path)
-    if(!path.endsWith('.zip'))inspect(release?'output/web/'+asset:path,regular(path),asset)
+    }else if(!wasm&&!publicFiles.has(asset)&&!builtFile.test(asset))unsafe.add('Unlisted build file · '+path)
+    if(!path.endsWith('.zip'))inspect(release?'output/web/'+asset:path,regular(path),asset,wasm)
   }
+  for(const asset of expectedWasm.keys())unsafe.add('Missing Rust WebAssembly build · '+root+'/'+asset)
   console.log(root+' · '+list.length+' files')
 }
 // Direct tree references (for example, editor checkpoints) have no commit

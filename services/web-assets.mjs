@@ -1,5 +1,6 @@
 import {stageLocalCompanion} from '../scripts/local-companion.mjs'
 import {buildCli} from '../companion/cli-build.mjs'
+import {compileWasm,wasmArtifacts} from '../wasm-modules/build.mjs'
 import {readFile,realpath} from 'node:fs/promises'
 import {relative,resolve,sep} from 'node:path'
 
@@ -17,6 +18,10 @@ export function webAssets(downloads=true){
       }
     },
     async buildStart(){
+      compileWasm()
+      for(const [fileName,artifact] of wasmArtifacts){
+        this.emitFile({type:'asset',fileName,source:await readFile(artifact)})
+      }
       if(downloads)await buildCli(asset=>this.emitFile(asset),process.env.HUMANOIT_EDITOR_ORIGIN)
       const root=await realpath('public')
       const manifest=await readFile(new URL('./web-assets.txt',import.meta.url),'utf8')
