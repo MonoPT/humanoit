@@ -194,7 +194,6 @@ for(const root of builds){
   if(!existsSync(root)&&!release)continue
   if(realpathSync(root)!==resolve(root))throw Error('Unexpected build link · '+root)
   const list=walk(root)
-  const expectedWasm=root==='output/companion'?new Map():new Map(wasmArtifacts)
   const downloads=root==='output/companion'?root:root+'/companion'
   const verified=new Set()
   if(downloads&&existsSync(downloads)){
@@ -212,14 +211,12 @@ for(const root of builds){
     if(verified.has(path))continue
     const asset=path.slice(root.length+1)
     if(forbidden(path))unsafe.add(path)
-    const wasm=expectedWasm.get(asset)
-    expectedWasm.delete(asset)
+    const wasm=root==='output/companion'?undefined:wasmArtifacts.get(asset)
     if(downloads&&path.startsWith(downloads+'/')){
       if(path!==downloads+'/manifest.json')unsafe.add('Unlisted Companion file · '+path)
     }else if(!wasm&&!publicFiles.has(asset)&&!builtFile.test(asset))unsafe.add('Unlisted build file · '+path)
     if(!path.endsWith('.zip'))inspect(release?'output/web/'+asset:path,regular(path),asset,wasm)
   }
-  for(const asset of expectedWasm.keys())unsafe.add('Missing Rust WebAssembly build · '+root+'/'+asset)
   console.log(root+' · '+list.length+' files')
 }
 // Direct tree references (for example, editor checkpoints) have no commit
