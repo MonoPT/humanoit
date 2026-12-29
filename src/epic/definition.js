@@ -112,6 +112,6 @@ export function definitionPreview(body,model,displayed,start=0){
     delta[k]=d*n[k];delta[k+1]=d*n[k+1];delta[k+2]=d*n[k+2]
   }
   poseDelta(model,delta)
-  const preview=surfacePreview(body,displayed,delta)
+  const preview=surfacePreview(body,displayed,delta,{fixedDelta:true})
   return (amount=0)=>preview(amount-start)
 }

@@ -1,4 +1,5 @@
 import {normals} from '../math/mesh.js'
+import {fixedSurfaceBlend,preloadSurfaceWasm} from './surface-wasm.js'
 
 // A local sculpt moves points relative to an unchanged skeleton. Transform
 // just the moving vectors, without the joint translations or a second FK pass.
@@ -17,14 +18,26 @@ export function poseDelta({skinMatrices:m,skin},delta){
   }
 }
 
+export function applySurfaceDelta(base,delta,positions,scale){
+  for(let i=0;i<positions.length;i++)positions[i]=base[i]+delta[i]*scale
+}
+
 // Own the display buffers for this gesture. Input events always start from
 // the same posed frame, including any contact and foot corrections.
-export function surfacePreview(body,displayed,delta){
+export function surfacePreview(body,displayed,delta,{fixedDelta=false}={}){
   const base=displayed.slice(),positions=new Float32Array(base.length)
   const frame={base,positions,normals:new Float32Array(base.length),delta,scale:0}
+  let blend
+  if(fixedDelta){
+    blend=fixedSurfaceBlend(base,delta)
+    if(!blend)preloadSurfaceWasm()?.then(()=>{blend=fixedSurfaceBlend(base,delta)})
+  }
   return (scale=1)=>{
     frame.scale=scale
-    for(let i=0;i<positions.length;i++)positions[i]=base[i]+delta[i]*scale
+    if(blend){
+      try{blend(positions,scale)}catch{blend=undefined}
+    }
+    if(!blend)applySurfaceDelta(base,delta,positions,scale)
     normals(positions,body.triangles,frame.normals)
     return frame
   }
