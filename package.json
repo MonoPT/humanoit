@@ -21,6 +21,7 @@
     "test:packages": "node scripts/qa/package-dialog.mjs && node scripts/qa/packages.mjs",
     "licenses:generate": "node scripts/licenses.mjs",
     "licenses:check": "node scripts/licenses.mjs --check",
+    "build:wasm": "node wasm-modules/build.mjs",
     "build": "vite build --mode web --outDir dist",
     "preview": "vite preview",
     "companion": "node companion/main.mjs",

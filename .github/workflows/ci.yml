@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, wasm-experiments]
 
 permissions:
   contents: read
@@ -24,5 +24,14 @@ jobs:
       - run: npm run licenses:check
       - run: npm run packages:audit -- --source-only
       - run: npm run test:public
+      - run: npm run build
+      - run: test ! -e dist/wasm/humanoit_wasm_geometry.wasm
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
       - run: npm run build:web
+        env:
+          HUMANOIT_WASM: '1'
+          RUSTUP_TOOLCHAIN: stable
+      - run: node --test wasm-modules/smoke.test.mjs
+        env:
+          HUMANOIT_WASM_FILE: output/web/wasm/humanoit_wasm_geometry.wasm
       - run: npm run packages:audit
