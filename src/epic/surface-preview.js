@@ -1,5 +1,5 @@
 import {normals} from '../math/mesh.js'
-import {fixedSurfaceBlend,preloadSurfaceWasm} from './surface-wasm.js'
+import {canBlendSurface,fixedSurfaceBlend,preloadSurfaceWasm} from './surface-wasm.js'
 
 // A local sculpt moves points relative to an unchanged skeleton. Transform
 // just the moving vectors, without the joint translations or a second FK pass.
@@ -28,7 +28,7 @@ export function surfacePreview(body,displayed,delta,{fixedDelta=false}={}){
   const base=displayed.slice(),positions=new Float32Array(base.length)
   const frame={base,positions,normals:new Float32Array(base.length),delta,scale:0}
   let blend
-  if(fixedDelta){
+  if(fixedDelta&&canBlendSurface(base,delta)){
     blend=fixedSurfaceBlend(base,delta)
     if(!blend)preloadSurfaceWasm()?.then(()=>{blend=fixedSurfaceBlend(base,delta)})
   }

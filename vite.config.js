@@ -32,7 +32,8 @@ export default defineConfig(async ({mode,command})=>{
     const {loadProfile}=await import('./scripts/character-runtime/profile.mjs')
     profile=await loadProfile(undefined,{profileOnly:process.env.HUMANOIT_PROFILE_ONLY==='1'})
   }
-  const plugins=isolated?[await (await import('./scripts/character-runtime/isolated.mjs')).localModelOnly(process.env.HUMANOIT_HOME)]:web?[webAssets(),editorPreload()]:profile?.profileOnly?[localCharacter(profile)]:
+  const wasm=web&&command==='build'&&process.env.HUMANOIT_WASM==='1'
+  const plugins=isolated?[await (await import('./scripts/character-runtime/isolated.mjs')).localModelOnly(process.env.HUMANOIT_HOME)]:web?[webAssets(true,wasm),editorPreload()]:profile?.profileOnly?[localCharacter(profile)]:
     [localCharacter(profile),localPackages(profile),apiKeys,wizardService,projects,localMotion,hairService,clothService,lipService,voiceService]
   if(command==='serve'&&(isolated||web)&&process.env.HUMANOIT_HOME){
     const {libraryPreview}=await import('./services/library-preview.mjs')
@@ -45,7 +46,8 @@ export default defineConfig(async ({mode,command})=>{
   return {
     // A local assistant must use the bridge belonging to this dev checkout.
     // Never emit workstation paths in distributions.
-    define:{'import.meta.env.HUMANOIT_WEB_LIBRARY':web||isolated,
+    define:{'import.meta.env.HUMANOIT_WASM':wasm,
+      'import.meta.env.HUMANOIT_WEB_LIBRARY':web||isolated,
       'import.meta.env.HUMANOIT_PROFILE_ONLY':web||isolated||!!profile?.profileOnly,
       'import.meta.env.HUMANOIT_STUDENT':web||isolated||!!profile?.student,
       'import.meta.env.HUMANOIT_NATIVE_TILES':web||isolated||!!profile?.nativeOnly,

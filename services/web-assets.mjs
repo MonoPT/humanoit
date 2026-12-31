@@ -6,7 +6,7 @@ import {relative,resolve,sep} from 'node:path'
 
 // Vite's default recursive public/ copy includes ignored files. Only these
 // named files may accompany the compiled editor on a dedicated static host.
-export function webAssets(downloads=true){
+export function webAssets(downloads=true,wasm=false){
   return {
     name:'humanoit-web-assets',apply:'build',
     // Both npm run dev and a direct rebuild can replace the live local site.
@@ -18,9 +18,11 @@ export function webAssets(downloads=true){
       }
     },
     async buildStart(){
-      compileWasm()
-      for(const [fileName,artifact] of wasmArtifacts){
-        this.emitFile({type:'asset',fileName,source:await readFile(artifact)})
+      if(wasm){
+        compileWasm()
+        for(const [fileName,artifact] of wasmArtifacts){
+          this.emitFile({type:'asset',fileName,source:await readFile(artifact)})
+        }
       }
       if(downloads)await buildCli(asset=>this.emitFile(asset),process.env.HUMANOIT_EDITOR_ORIGIN)
       const root=await realpath('public')

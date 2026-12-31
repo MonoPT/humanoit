@@ -17,7 +17,7 @@ const { outputFiles: [previewBundle] } = await build({
   bundle: true,
   format: 'esm',
   write: false,
-  define: { 'import.meta.env': JSON.stringify({ BASE_URL: '/', DEV: false }) },
+  define: { 'import.meta.env': JSON.stringify({ BASE_URL: '/', DEV: false, HUMANOIT_WASM: true }) },
 })
 const routes = new Map([
   ['/', { body: '<!doctype html><title>Humanoit morph benchmark</title>', contentType: 'text/html' }],
@@ -144,6 +144,17 @@ try {
         return { exports: { ...exports, morph_apply(scale) { wasmFrames++; exports.morph_apply(scale) } } }
       }
 
+      const originalFetch = window.fetch
+      let requests = 0
+      window.fetch = (...args) => { requests++; return originalFetch(...args) }
+      const fixed = { fixedDelta: true }
+      surfacePreview(body, displayed.subarray(3), delta.subarray(3), fixed)
+      surfacePreview(body, displayed, delta.subarray(3), fixed)
+      surfacePreview(body, displayed, new Float64Array(delta.length), fixed)
+      if (requests) throw new Error('Ineligible preview requested WASM')
+      surfacePreview(body, displayed, delta, fixed)
+      if (requests !== 1) throw new Error('Expected one request at 30,000 vertices')
+      window.fetch = originalFetch
       await preloadSurfaceWasm()
       const preview = definitionPreview(body, { rest: { normals: restNormals } }, displayed, start)
       for (const amount of [25, 25.13, 22.65, 65.1, 25]) {
